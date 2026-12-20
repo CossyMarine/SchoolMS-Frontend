@@ -1,6 +1,6 @@
 // src/components/admin/StudentProfileModal.jsx
 import { useEffect, useState } from "react";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 const kes = (n) => `KES ${Math.round(n || 0).toLocaleString()}`;
 const fmtDate = (d) =>
