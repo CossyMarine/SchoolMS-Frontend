@@ -1,7 +1,7 @@
 // src/components/admin/ExamFormModal.jsx
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 const lbl = "block text-[11px] font-bold uppercase text-slate-600 mb-1";
 const inp =
