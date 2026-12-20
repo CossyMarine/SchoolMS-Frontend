@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import StudentFormModal from "./StudentFormModal";
-import StudentProfileModal from "./StudentProfileModal";
+import StudentFormModal from "./student/StudentFormModal";
+import StudentProfileModal from "./student/StudentProfileModal";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
 
 const PAGE_SIZE = 10;
