@@ -1,7 +1,7 @@
 // src/components/admin/PromotionModal.jsx
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 export default function PromotionModal({ onClose, onDone }) {
   const [preview, setPreview] = useState(null);
