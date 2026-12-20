@@ -1,7 +1,7 @@
 // src/components/admin/ClassTeachersModal.jsx
 import { useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 export default function ClassTeachersModal({ classDoc, teachers, onClose, onSaved }) {
   const streamList = classDoc.streams.length ? classDoc.streams.map((s) => s.name) : [""];
