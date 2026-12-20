@@ -12,16 +12,18 @@ export default function DashboardShell({
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const initials = (userName || "U").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+  const initials = (userName || "U")
+    .split(" ")
+    .map((s) => s[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  const activeLabel = navItems.find((i) => i.key === activeTab)?.label || brandLabel;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 antialiased" style={{ fontFamily: "Inter, sans-serif" }}>
-      {/* Mobile backdrop: tap outside the sidebar to close it */}
       {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden print:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       <aside
@@ -73,18 +75,12 @@ export default function DashboardShell({
         </div>
       </aside>
 
-      <div className="md:ml-64 print:ml-0 min-h-screen">
+      <div className="md:ml-64 min-h-screen">
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 md:px-6 py-3 flex items-center gap-3 print:hidden">
           <button className="md:hidden text-slate-600" onClick={() => setSidebarOpen(true)}>
             <i className="fa-solid fa-bars text-lg" />
           </button>
-          <div className="relative flex-1 max-w-md">
-            <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs" />
-            <input
-              placeholder="Search name or admission no..."
-              className="w-full pl-9 pr-3 py-2 bg-slate-100 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-orange-400"
-            />
-          </div>
+          <h1 className="font-bold text-sm flex-1 truncate">{activeLabel}</h1>
           <button
             onClick={() => window.print()}
             className="hidden sm:flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3 py-2 rounded-lg"
