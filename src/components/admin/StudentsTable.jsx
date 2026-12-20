@@ -1,8 +1,9 @@
 // src/components/admin/StudentsTable.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
 import StudentFormModal from "./StudentFormModal";
+import StudentProfileModal from "./StudentProfileModal";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
 
 const PAGE_SIZE = 10;
@@ -18,95 +19,133 @@ const STATUS_STYLES = {
   archived: "bg-slate-100 text-slate-500",
 };
 
+const kes = (n) => `KES ${Math.round(n || 0).toLocaleString()}`;
 const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
-export default function StudentsTable() {
+export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFees }) {
   const [students, setStudents] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState(null);
   const [classes, setClasses] = useState([]);
   const [schoolConfig, setSchoolConfig] = useState(null);
 
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("ALL");
-  const [statusFilter, setStatusFilter] = useState("active");
+  const [statusFilter, setStatusFilter] = useState("active"); // active | suspended | transferred | graduated | archived | all
+  const [feeFilter, setFeeFilter] = useState("ALL"); // ALL | owing | cleared
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileId, setProfileId] = useState(null);
 
-  const loadStudents = async () => {
+  const requestRef = useRef(0);
+
+  const loadStudents = useCallback(async () => {
+    const mine = ++requestRef.current; // ignore out-of-order responses
     setLoading(true);
     try {
       const res = await API.get("/students", {
         params: {
-          search: search || undefined,
+          search: search.trim() || undefined,
           classId: classFilter !== "ALL" ? classFilter : undefined,
-          status: statusFilter !== "ALL" ? statusFilter : undefined,
+          status: statusFilter,
         },
       });
+      if (mine !== requestRef.current) return;
       setStudents(res.data.students);
+      setTotal(res.data.total ?? res.data.students.length);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to load students");
+      if (mine === requestRef.current) toast.error(err.response?.data?.message || "Failed to load students");
     } finally {
-      setLoading(false);
+      if (mine === requestRef.current) setLoading(false);
     }
-  };
+  }, [search, classFilter, statusFilter]);
 
-  const loadReferenceData = async () => {
-    try {
-      const [classesRes, configRes] = await Promise.all([
-        API.get("/classes"),
-        API.get("/school-config"),
-      ]);
-      setClasses(classesRes.data.classes);
-      setSchoolConfig(configRes.data.school);
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to load school configuration");
-    }
-  };
+  const loadStats = useCallback(() => {
+    API.get("/students/stats")
+      .then((res) => setStats(res.data))
+      .catch(() => {});
+  }, []);
 
-  useEffect(() => { loadReferenceData(); }, []);
+  const refresh = () => {
+    loadStudents();
+    loadStats();
+  };
 
   useEffect(() => {
+    Promise.all([API.get("/classes"), API.get("/school-config")])
+      .then(([classesRes, configRes]) => {
+        setClasses(classesRes.data.classes);
+        setSchoolConfig(configRes.data.school);
+      })
+      .catch((err) => toast.error(err.response?.data?.message || "Failed to load school configuration"));
+    loadStats();
+  }, [loadStats]);
+
+  // debounce search; filters reload straight away (same effect, 300ms)
+  useEffect(() => {
     setPage(1);
-    const t = setTimeout(loadStudents, 300); // debounce search
+    const t = setTimeout(loadStudents, 300);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, classFilter, statusFilter]);
+  }, [loadStudents]);
+
+  // deep link from the Overview (search result, top performers, watchlist)
+  useEffect(() => {
+    if (focusStudentId) {
+      setProfileId(focusStudentId);
+      onFocusHandled?.();
+    }
+  }, [focusStudentId, onFocusHandled]);
 
   const openAdd = () => { setEditingStudent(null); setFormOpen(true); };
   const openEdit = (student) => { setEditingStudent(student); setFormOpen(true); };
 
-  const handleArchive = async (student, status) => {
-    if (!confirm(`Mark ${student.firstName} ${student.lastName} as ${status}?`)) return;
+  const changeStatus = async (student, status, label) => {
+    if (!confirm(`${label} ${student.firstName} ${student.lastName}?`)) return;
     try {
       await API.patch(`/students/${student._id}/archive`, { status });
       toast.success("Student status updated");
-      loadStudents();
+      refresh();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to update status");
     }
   };
 
+  const visible = useMemo(
+    () =>
+      students.filter((s) => {
+        if (feeFilter === "owing") return s.fees?.balance > 0;
+        if (feeFilter === "cleared") return s.fees?.hasInvoice && s.fees.balance === 0;
+        return true;
+      }),
+    [students, feeFilter]
+  );
+
   const exportToCSV = () => {
-    const header = "Admission No,Name,Class,Stream,Dorm,Gender,Role,Status\n";
-    const body = students
-      .map((s) =>
-        [
+    const header = "Admission No,Name,Class,Stream,Dorm,Gender,Guardian,Phone,Status,Fee billed,Fee paid,Balance\n";
+    const body = visible
+      .map((s) => {
+        const g = s.guardians?.find((x) => x.isPrimaryContact) || s.guardians?.[0];
+        return [
           s.admissionNumber,
           `${s.firstName} ${s.lastName}`,
           s.class?.name,
           s.stream,
           s.dorm?.name,
           s.gender,
-          s.displayRole,
+          g?.name,
+          g?.phone,
           s.status,
-        ].map(csvCell).join(",")
-      )
+          s.fees?.billed,
+          s.fees?.paid,
+          s.fees?.balance,
+        ].map(csvCell).join(",");
+      })
       .join("\n");
-    const blob = new Blob([header + body], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
+    const url = window.URL.createObjectURL(new Blob([header + body], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = "Students_List.csv";
@@ -114,21 +153,16 @@ export default function StudentsTable() {
     window.URL.revokeObjectURL(url);
   };
 
-  const stats = useMemo(
-    () => ({
-      total: students.length,
-      male: students.filter((s) => s.gender === "male").length,
-      female: students.filter((s) => s.gender === "female").length,
-      withDorm: students.filter((s) => s.dorm).length,
-    }),
-    [students]
-  );
+  const showDorm = (schoolConfig?.admissionSettings?.dormMode || "none") !== "none";
+  const colCount = showDorm ? 8 : 7;
 
-  const pageCount = Math.max(1, Math.ceil(students.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
-  const rows = students.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const from = students.length ? (safePage - 1) * PAGE_SIZE + 1 : 0;
-  const to = Math.min(safePage * PAGE_SIZE, students.length);
+  const rows = visible.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const from = visible.length ? (safePage - 1) * PAGE_SIZE + 1 : 0;
+  const to = Math.min(safePage * PAGE_SIZE, visible.length);
+
+  const pickKpi = (status, fee) => { setStatusFilter(status); setFeeFilter(fee); };
 
   return (
     <div className="space-y-5">
@@ -136,7 +170,7 @@ export default function StudentsTable() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold">Students</h2>
-          <p className="text-xs text-slate-500">Admissions, profiles, and academic records</p>
+          <p className="text-xs text-slate-500">Admissions, profiles, fees and academic records</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <button
@@ -167,12 +201,37 @@ export default function StudentsTable() {
         </div>
       </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total (in view)" value={stats.total} />
-        <StatCard label="Male" value={stats.male} />
-        <StatCard label="Female" value={stats.female} />
-        <StatCard label="In a dorm" value={stats.withDorm} />
+      {/* KPIs — click to filter */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
+        <Kpi
+          label="Active students"
+          value={stats?.active ?? "—"}
+          hint={stats?.academicYear ? `${stats.academicYear} academic year` : undefined}
+          active={statusFilter === "active" && feeFilter === "ALL"}
+          onClick={() => pickKpi("active", "ALL")}
+        />
+        <Kpi
+          label="Owing fees"
+          value={stats?.owing ?? "—"}
+          tone="text-red-600"
+          hint={stats ? `${kes(stats.arrears)} outstanding` : undefined}
+          active={statusFilter === "active" && feeFilter === "owing"}
+          onClick={() => pickKpi("active", "owing")}
+        />
+        <Kpi
+          label="Fees cleared"
+          value={stats?.cleared ?? "—"}
+          tone="text-emerald-600"
+          hint={stats?.noInvoice ? `${stats.noInvoice} not yet invoiced` : undefined}
+          active={statusFilter === "active" && feeFilter === "cleared"}
+          onClick={() => pickKpi("active", "cleared")}
+        />
+        <Kpi
+          label="Suspended"
+          value={stats?.suspended ?? "—"}
+          active={statusFilter === "suspended"}
+          onClick={() => pickKpi("suspended", "ALL")}
+        />
       </div>
 
       {/* filters */}
@@ -181,7 +240,7 @@ export default function StudentsTable() {
           <i className="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs" />
           <input
             type="text"
-            placeholder="Search name or admission no..."
+            placeholder="Search name, admission no. or guardian..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className={`${field} w-full pl-9`}
@@ -194,12 +253,17 @@ export default function StudentsTable() {
           ))}
         </select>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={field}>
-          <option value="ALL">All statuses</option>
+          <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
           <option value="transferred">Transferred</option>
           <option value="graduated">Graduated</option>
           <option value="archived">Archived</option>
+        </select>
+        <select value={feeFilter} onChange={(e) => setFeeFilter(e.target.value)} className={field}>
+          <option value="ALL">All fee statuses</option>
+          <option value="owing">Owing fees</option>
+          <option value="cleared">Fees cleared</option>
         </select>
       </div>
 
@@ -212,18 +276,19 @@ export default function StudentsTable() {
                 <th className="px-5 py-3">Adm no.</th>
                 <th className="px-5 py-3">Student</th>
                 <th className="px-5 py-3">Class</th>
-                <th className="px-5 py-3">Dorm</th>
+                {showDorm && <th className="px-5 py-3">Dorm</th>}
                 <th className="px-5 py-3">Guardian</th>
                 <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3">Fee balance</th>
                 <th className="px-5 py-3 text-right print:hidden">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-slate-400">Loading…</td></tr>
+                <tr><td colSpan={colCount} className="px-5 py-10 text-center text-slate-400">Loading…</td></tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-500 text-sm">
+                  <td colSpan={colCount} className="py-12 text-center text-slate-500 text-sm">
                     <i className="fa-solid fa-user-slash text-2xl text-slate-300 mb-2 block" />
                     No students match your filters.
                   </td>
@@ -231,26 +296,27 @@ export default function StudentsTable() {
               ) : (
                 rows.map((s) => {
                   const primary = s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0];
+                  const f = s.fees;
                   return (
                     <tr key={s._id} className="hover:bg-slate-50">
                       <td className="px-5 py-3 font-mono font-semibold">{s.admissionNumber}</td>
                       <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
+                        <button onClick={() => setProfileId(s._id)} className="flex items-center gap-3 text-left">
                           <div className="w-8 h-8 shrink-0 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center text-[11px]">
                             {(s.firstName?.[0] || "") + (s.lastName?.[0] || "")}
                           </div>
                           <div>
-                            <p className="font-semibold">{s.firstName} {s.lastName}</p>
+                            <p className="font-semibold hover:text-orange-600">{s.firstName} {s.lastName}</p>
                             {s.displayRole && (
                               <p className="text-[10px] text-orange-600 font-semibold">{s.displayRole}</p>
                             )}
                           </div>
-                        </div>
+                        </button>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         {s.class?.name}{s.stream ? ` ${s.stream}` : ""}
                       </td>
-                      <td className="px-5 py-3 text-slate-600">{s.dorm?.name || "—"}</td>
+                      {showDorm && <td className="px-5 py-3 text-slate-600">{s.dorm?.name || "—"}</td>}
                       <td className="px-5 py-3">
                         {primary ? (
                           <>
@@ -262,25 +328,38 @@ export default function StudentsTable() {
                         )}
                       </td>
                       <td className="px-5 py-3">
-                        <span
-                          className={`px-2 py-0.5 text-[10px] font-semibold rounded-full capitalize ${
-                            STATUS_STYLES[s.status] || "bg-slate-100 text-slate-600"
-                          }`}
-                        >
+                        <span className={`px-2 py-0.5 text-[10px] font-semibold rounded-full capitalize ${STATUS_STYLES[s.status] || "bg-slate-100 text-slate-600"}`}>
                           {s.status}
                         </span>
                       </td>
+                      <td className="px-5 py-3 whitespace-nowrap">
+                        {!f?.hasInvoice ? (
+                          <span className="text-slate-400">No invoice</span>
+                        ) : f.balance > 0 ? (
+                          <span className="font-semibold text-red-600">{kes(f.balance)}</span>
+                        ) : (
+                          <span className="font-semibold text-emerald-600">Cleared</span>
+                        )}
+                      </td>
                       <td className="px-5 py-3 text-right space-x-3 whitespace-nowrap print:hidden">
+                        <button onClick={() => setProfileId(s._id)} title="View profile" className="text-slate-400 hover:text-orange-600">
+                          <i className="fa-solid fa-eye" />
+                        </button>
                         <button onClick={() => openEdit(s)} title="Edit student" className="text-slate-400 hover:text-orange-600">
                           <i className="fa-solid fa-pen-to-square" />
                         </button>
                         {s.status === "active" ? (
-                          <button onClick={() => handleArchive(s, "suspended")} title="Suspend" className="text-slate-400 hover:text-red-600">
+                          <button onClick={() => changeStatus(s, "suspended", "Suspend")} title="Suspend" className="text-slate-400 hover:text-red-600">
                             <i className="fa-solid fa-ban" />
                           </button>
                         ) : (
-                          <button onClick={() => handleArchive(s, "active")} title="Reactivate" className="text-slate-400 hover:text-emerald-600">
+                          <button onClick={() => changeStatus(s, "active", "Reactivate")} title="Reactivate" className="text-slate-400 hover:text-emerald-600">
                             <i className="fa-solid fa-rotate-left" />
+                          </button>
+                        )}
+                        {s.status !== "archived" && (
+                          <button onClick={() => changeStatus(s, "archived", "Archive")} title="Archive" className="text-slate-400 hover:text-slate-700">
+                            <i className="fa-solid fa-box-archive" />
                           </button>
                         )}
                       </td>
@@ -292,9 +371,10 @@ export default function StudentsTable() {
           </table>
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 print:hidden">
+        <div className="px-5 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 print:hidden">
           <span>
-            {students.length === 0 ? "No entries" : `Showing ${from}–${to} of ${students.length}`}
+            {visible.length === 0 ? "No entries" : `Showing ${from}–${to} of ${visible.length}`}
+            {total > students.length && ` (first ${students.length} of ${total} — narrow your search to see the rest)`}
           </span>
           <div className="flex gap-2">
             <button
@@ -321,20 +401,44 @@ export default function StudentsTable() {
           classes={classes}
           schoolConfig={schoolConfig}
           onClose={() => setFormOpen(false)}
-          onSaved={loadStudents}
+          onSaved={refresh}
         />
       )}
 
-      {settingsOpen && <AdmissionSettingsModal onClose={() => setSettingsOpen(false)} />}
+      {profileId && (
+        <StudentProfileModal
+          studentId={profileId}
+          onClose={() => setProfileId(null)}
+          onEdit={(student) => { setProfileId(null); openEdit(student); }}
+          onOpenFees={() => { setProfileId(null); onOpenFees?.(); }}
+        />
+      )}
+
+      {settingsOpen && (
+        <AdmissionSettingsModal
+          onClose={() => {
+            setSettingsOpen(false);
+            // dorm / gender mode may have changed — reload the config the form reads
+            API.get("/school-config").then((res) => setSchoolConfig(res.data.school)).catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function StatCard({ label, value }) {
+function Kpi({ label, value, hint, tone = "", active, onClick }) {
   return (
-    <div className={`${card} p-4`}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={`bg-white rounded-xl border p-4 text-left transition hover:border-orange-300 ${
+        active ? "border-orange-400 ring-2 ring-orange-200" : "border-slate-200"
+      }`}
+    >
       <p className="text-[11px] font-semibold text-slate-500 uppercase">{label}</p>
-      <h3 className="text-2xl font-bold mt-1">{value}</h3>
-    </div>
+      <h3 className={`text-2xl font-bold mt-1 ${tone}`}>{value}</h3>
+      {hint && <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>}
+    </button>
   );
 }
