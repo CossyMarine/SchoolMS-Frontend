@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import ClassFormModal from "./ClassFormModal";
-import ClassTeachersModal from "./ClassTeachersModal";
-import RebalanceStreamsModal from "./RebalanceStreamsModal";
-import ClassRosterModal from "./ClassRosterModal";
-import PromotionModal from "./PromotionModal";
+import ClassFormModal from "./classes/ClassFormModal";
+import ClassTeachersModal from "./classes/ClassTeachersModal";
+import RebalanceStreamsModal from "./classes/RebalanceStreamsModal";
+import ClassRosterModal from "./classes/ClassRosterModal";
+import PromotionModal from "./classes/PromotionModal";
 
 const card = "bg-white rounded-xl border border-slate-200";
 const field =
