@@ -12,6 +12,8 @@ import FeesTab from "../components/admin/FeesTab";
 import StaffTab from "../components/admin/StaffTab";
 import ClassesTab from "../components/admin/ClassesTab";
 import MessagesTab from "../components/admin/MessagesTab";
+import SettingsTab from "../components/admin/SettingsTab";
+import ExamsTab from "../components/admin/exams/ExamsTab";
 import BookCatalog from "../components/library/BookCatalog";
 import OutstandingBooks from "../components/library/OutstandingBooks";
 import SubjectsTab from "../components/admin/SubjectsTab";
@@ -26,6 +28,7 @@ const NAV_ITEMS = [
   { key: "messages", label: "Messages", icon: "fa-paper-plane" },
   { key: "results", label: "Exam Results", icon: "fa-square-poll-vertical" },
   { key: "library", label: "Library", icon: "fa-book-bookmark" },
+  { key: "settings", label: "Settings", icon: "fa-gear" },
 ];
 
 export default function AdminDashboard() {
@@ -63,8 +66,9 @@ export default function AdminDashboard() {
       {tab === "classes" && <ClassesTab />}
       {tab === "subjects" && <SubjectsTab />}
       {tab === "messages" && <MessagesTab />}
-      {tab === "results" && <ResultsTabPlaceholder />}
+      {tab === "results" && <ExamsTab />}
       {tab === "library" && <LibraryTab />}
+      {tab === "settings" && <SettingsTab />}
     </DashboardShell>
   );
 }
