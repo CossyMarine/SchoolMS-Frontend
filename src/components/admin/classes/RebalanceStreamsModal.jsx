@@ -1,7 +1,7 @@
 // src/components/admin/RebalanceStreamsModal.jsx
 import { useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 export default function RebalanceStreamsModal({ classDoc, onClose, onSaved }) {
   const [streams, setStreams] = useState(
