@@ -9,6 +9,7 @@ export default function DashboardShell({
   userName,
   userSubtitle,
   onLogout,
+  headerSlot = null, // optional: replaces the page title in the top bar (e.g. search + filters)
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -80,7 +81,7 @@ export default function DashboardShell({
           <button className="md:hidden text-slate-600" onClick={() => setSidebarOpen(true)}>
             <i className="fa-solid fa-bars text-lg" />
           </button>
-          <h1 className="font-bold text-sm flex-1 truncate">{activeLabel}</h1>
+          {headerSlot ?? <h1 className="font-bold text-sm flex-1 truncate">{activeLabel}</h1>}
           <button
             onClick={() => window.print()}
             className="hidden sm:flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3 py-2 rounded-lg"
