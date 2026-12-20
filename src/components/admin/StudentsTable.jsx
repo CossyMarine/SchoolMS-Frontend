@@ -1,7 +1,7 @@
 // src/components/admin/StudentsTable.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../../api/axios";
+import API from "../../api/axios";
 import StudentFormModal from "./StudentFormModal";
 import StudentProfileModal from "./StudentProfileModal";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
