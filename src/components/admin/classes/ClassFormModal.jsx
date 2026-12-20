@@ -1,7 +1,7 @@
 // src/components/admin/ClassFormModal.jsx
 import { useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved }) {
   const isEdit = !!classDoc;
