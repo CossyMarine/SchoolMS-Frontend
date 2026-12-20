@@ -1,7 +1,7 @@
 // src/components/admin/ExamsTab.jsx
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 import ExamFormModal from "./ExamFormModal";
 import ExamResultsModal from "./ExamResultsModal";
 
