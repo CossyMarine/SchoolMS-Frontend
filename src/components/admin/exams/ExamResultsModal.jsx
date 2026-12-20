@@ -1,6 +1,6 @@
 // src/components/admin/ExamResultsModal.jsx
 import { useEffect, useState } from "react";
-import API from "../../api/axios";
+import API from "../../../api/axios";
 
 const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const barColor = (v) => (v >= 70 ? "bg-emerald-500" : v >= 50 ? "bg-orange-400" : "bg-red-500");
