@@ -14,6 +14,7 @@ import ClassesTab from "../components/admin/ClassesTab";
 import MessagesTab from "../components/admin/MessagesTab";
 import SettingsTab from "../components/admin/SettingsTab";
 import ExamsTab from "../components/admin/exams/ExamsTab";
+import ReportCardsTab from "../components/admin/reports/ReportCardsTab";
 import BookCatalog from "../components/library/BookCatalog";
 import OutstandingBooks from "../components/library/OutstandingBooks";
 import SubjectsTab from "../components/admin/SubjectsTab";
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { key: "fees", label: "Fees & Arrears", icon: "fa-wallet" },
   { key: "messages", label: "Messages", icon: "fa-paper-plane" },
   { key: "results", label: "Exam Results", icon: "fa-square-poll-vertical" },
+  { key: "reports", label: "Report Cards", icon: "fa-file-lines" },
   { key: "library", label: "Library", icon: "fa-book-bookmark" },
   { key: "settings", label: "Settings", icon: "fa-gear" },
 ];
@@ -67,6 +69,7 @@ export default function AdminDashboard() {
       {tab === "subjects" && <SubjectsTab />}
       {tab === "messages" && <MessagesTab />}
       {tab === "results" && <ExamsTab />}
+      {tab === "reports" && <ReportCardsTab />}
       {tab === "library" && <LibraryTab />}
       {tab === "settings" && <SettingsTab />}
     </DashboardShell>
@@ -645,17 +648,6 @@ function LibraryTab() {
     <div className="space-y-6">
       <BookCatalog />
       <OutstandingBooks />
-    </div>
-  );
-}
-
-// No admin exam-management UI yet; the backend endpoints exist.
-function ResultsTabPlaceholder() {
-  return (
-    <div className={`${card} p-5 text-sm text-slate-500`}>
-      Exam creation and results-approval UI isn't built yet — the backend endpoints (
-      <code className="text-xs bg-slate-100 px-1 rounded">POST /api/exams</code>,{" "}
-      <code className="text-xs bg-slate-100 px-1 rounded">POST /api/exams/:id/approve</code>) are ready and waiting.
     </div>
   );
 }
