@@ -1,0 +1,70 @@
+// src/components/Timetable.jsx
+import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
+import API from "../api/axios";
+import { DAYS, PERIODS } from "../utils/timetable";
+
+export function WeekGrid({ slots, renderSlot, onPick }) {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+      <table className="w-full min-w-[640px] text-xs">
+        <thead className="bg-slate-50 text-slate-500 uppercase">
+          <tr>
+            <th className="p-3 text-left">Time</th>
+            {DAYS.map((d) => <th key={d} className="p-3 text-left">{d}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {PERIODS.map((time, i) => (
+            <tr key={time}>
+              <td className="p-3 font-mono text-slate-500">{time}</td>
+              {DAYS.map((day) => {
+                const slot = slots.find((s) => s.day === day && s.period === i + 1);
+                return (
+                  <td
+                    key={day}
+                    onClick={onPick ? () => onPick(day, i + 1, slot) : undefined}
+                    className={`p-3 align-top ${onPick ? "cursor-pointer hover:bg-orange-50" : ""}`}
+                  >
+                    {slot ? renderSlot(slot) : <span className="text-slate-300">{onPick ? "+" : "—"}</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function Timetable({ url, forTeacher }) {
+  const [slots, setSlots] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    setSlots([]);
+    API.get(url)
+      .then((res) => alive && setSlots(res.data.slots))
+      .catch(() => toast.error("Couldn't load the timetable"));
+    return () => { alive = false; };
+  }, [url]);
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-bold">{forTeacher ? "My Timetable" : "Timetable"}</h2>
+      <WeekGrid
+        slots={slots}
+        renderSlot={(s) => (
+          <>
+            <p className="font-bold">{s.subject?.name}</p>
+            <p className="text-slate-500">
+              {forTeacher ? `${s.class?.name} ${s.stream}` : s.teacher?.user?.fullName}
+            </p>
+            <p className="text-slate-400">{s.room || s.class?.room}</p>
+          </>
+        )}
+      />
+    </div>
+  );
+}
