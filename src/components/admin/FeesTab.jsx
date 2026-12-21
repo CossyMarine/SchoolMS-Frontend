@@ -19,7 +19,7 @@ const TABS = [
   ["ledger", "Transactions"],
 ];
 
-export default function FeesTab() {
+export default function FeesTab({ focusStudentId, onFocusHandled }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
 
@@ -57,6 +57,14 @@ export default function FeesTab() {
   const students = roster.students;
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const outstanding = students.reduce((a, s) => a + s.balance, 0);
+
+  // opened from the dashboard or a student profile: show that student's statement
+  useEffect(() => {
+    if (!focusStudentId || loading) return;
+    if (byId.has(focusStudentId)) setModal({ type: "statement", studentId: focusStudentId });
+    else toast.info("That student has no fee record yet");
+    onFocusHandled?.();
+  }, [focusStudentId, loading, byId, onFocusHandled]);
 
   const open = setModal;
   const close = () => setModal(null);
