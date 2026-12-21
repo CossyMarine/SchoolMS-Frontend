@@ -8,6 +8,7 @@ import { btn, btnO, kes } from "./fees/shared";
 import StudentsView from "./fees/StudentsView";
 import SponsorsView from "./fees/SponsorsView";
 import LedgerView from "./fees/LedgerView";
+import AuditView from "./fees/AuditView";
 import {
   PayModal, StatementModal, ReverseModal, SponsorFormModal, AssignSponsorModal,
   SponsorStudentsModal, SponsorPayModal, RemindModal, ImportResultModal, InvoicesModal,
@@ -17,6 +18,7 @@ const TABS = [
   ["students", "Students"],
   ["sponsors", "Sponsorship"],
   ["ledger", "Transactions"],
+  ["audit", "Adjustments & Audit"],
 ];
 
 export default function FeesTab({ focusStudentId, onFocusHandled }) {
@@ -30,7 +32,7 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
   const [school, setSchool] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [modal, setModal] = useState(null); // { type, ...ids }
+  const [modal, setModal] = useState(null);
   const [reversing, setReversing] = useState(null);
 
   const load = useCallback(async () => {
@@ -58,7 +60,6 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const outstanding = students.reduce((a, s) => a + s.balance, 0);
 
-  // opened from the dashboard or a student profile: show that student's statement
   useEffect(() => {
     if (!focusStudentId || loading) return;
     if (byId.has(focusStudentId)) setModal({ type: "statement", studentId: focusStudentId });
@@ -96,6 +97,7 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
       {view === "ledger" && (
         <LedgerView school={school} isAdmin={isAdmin} rosterById={byId} refreshKey={refreshKey} onReverse={setReversing} />
       )}
+      {view === "audit" && <AuditView students={students} onChanged={changed} />}
 
       {modal?.type === "pay" && (
         <PayModal students={students} student={student} school={school} onClose={close} onSaved={changed} />
