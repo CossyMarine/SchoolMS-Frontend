@@ -6,11 +6,13 @@ import DashboardShell from "../components/DashboardShell";
 import ResultEntry from "../components/teacher/ResultEntry";
 import AttendanceEntry from "../components/teacher/AttendanceEntry";
 import MyClass from "../components/teacher/MyClass";
+import StaffNotices from "../components/StaffNotices";
 
 const NAV_ITEMS = [
   { key: "overview", label: "My Classes", icon: "fa-chalkboard-user" },
   { key: "results", label: "Enter Results", icon: "fa-square-poll-vertical" },
   { key: "attendance", label: "Attendance", icon: "fa-user-check" },
+  { key: "notices", label: "Notices", icon: "fa-bullhorn" },
 ];
 
 const CLASS_TEACHER_ITEMS = [
@@ -80,6 +82,7 @@ export default function TeacherDashboard() {
 
       {tab === "results" && <ResultEntry assignments={assignments} />}
       {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
+      {tab === "notices" && <StaffNotices />}
       {(tab === "students" || tab === "remarks") && <MyClass key={tab} view={tab} />}
     </DashboardShell>
   );
