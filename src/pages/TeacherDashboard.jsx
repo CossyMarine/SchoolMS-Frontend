@@ -5,11 +5,17 @@ import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
 import ResultEntry from "../components/teacher/ResultEntry";
 import AttendanceEntry from "../components/teacher/AttendanceEntry";
+import MyClass from "../components/teacher/MyClass";
 
 const NAV_ITEMS = [
   { key: "overview", label: "My Classes", icon: "fa-chalkboard-user" },
   { key: "results", label: "Enter Results", icon: "fa-square-poll-vertical" },
   { key: "attendance", label: "Attendance", icon: "fa-user-check" },
+];
+
+const CLASS_TEACHER_ITEMS = [
+  { key: "students", label: "My Students", icon: "fa-user-graduate" },
+  { key: "remarks", label: "Results & Remarks", icon: "fa-comment-dots" },
 ];
 
 export default function TeacherDashboard() {
@@ -28,7 +34,7 @@ export default function TeacherDashboard() {
   return (
     <DashboardShell
       brandLabel="Teacher Portal"
-      navItems={NAV_ITEMS}
+      navItems={classTeacherOf?.class ? [...NAV_ITEMS, ...CLASS_TEACHER_ITEMS] : NAV_ITEMS}
       activeTab={tab}
       onTabChange={setTab}
       userName={user?.fullName}
@@ -45,6 +51,7 @@ export default function TeacherDashboard() {
               </p>
             )}
           </div>
+
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <table className="w-full text-left text-sm text-gray-600">
               <thead className="bg-gray-50 text-xs text-gray-500 uppercase font-semibold border-b border-gray-200">
@@ -73,6 +80,7 @@ export default function TeacherDashboard() {
 
       {tab === "results" && <ResultEntry assignments={assignments} />}
       {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
+      {(tab === "students" || tab === "remarks") && <MyClass key={tab} view={tab} />}
     </DashboardShell>
   );
 }
