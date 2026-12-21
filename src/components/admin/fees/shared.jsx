@@ -9,7 +9,7 @@ export const inp =
 export const lbl = "block text-[11px] font-semibold text-slate-500";
 
 export const kes = (n) => `KES ${Math.round(n || 0).toLocaleString("en-KE")}`;
-export const METHOD_LABEL = { mpesa: "M-Pesa", cash: "Cash", bank: "Bank", cheque: "Cheque", other: "Other", sponsor: "Sponsor" };
+export const METHOD_LABEL = { mpesa: "M-Pesa", cash: "Cash", bank: "Bank", cheque: "Cheque", other: "Other", sponsor: "Sponsor", bursary: "Bursary" };
 export const errMsg = (err, fallback) => err?.response?.data?.message || fallback;
 
 export const localISO = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
