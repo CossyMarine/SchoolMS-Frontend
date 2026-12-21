@@ -11,6 +11,7 @@ import StaffTab from "../components/admin/StaffTab";
 import ClassesTab from "../components/admin/ClassesTab";
 import SubjectsTab from "../components/admin/SubjectsTab";
 import MessagesTab from "../components/admin/MessagesTab";
+import AnnouncementsTab from "../components/admin/AnnouncementsTab";
 import SettingsTab from "../components/admin/SettingsTab";
 import ExamsTab from "../components/admin/exams/ExamsTab";
 import ReportCardsTab from "../components/admin/reports/ReportCardsTab";
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { key: "subjects", label: "Subjects", icon: "fa-book-open" },
   { key: "fees", label: "Fees & Arrears", icon: "fa-wallet" },
   { key: "messages", label: "Messages", icon: "fa-paper-plane" },
+  { key: "announcements", label: "Announcements", icon: "fa-bullhorn" },
   { key: "results", label: "Exam Results", icon: "fa-square-poll-vertical" },
   { key: "reports", label: "Report Cards", icon: "fa-file-lines" },
   { key: "library", label: "Library", icon: "fa-book-bookmark" },
@@ -74,6 +76,7 @@ export default function AdminDashboard() {
       {tab === "classes" && <ClassesTab />}
       {tab === "subjects" && <SubjectsTab />}
       {tab === "messages" && <MessagesTab />}
+      {tab === "announcements" && <AnnouncementsTab />}
       {tab === "results" && <ExamsTab />}
       {tab === "reports" && <ReportCardsTab />}
       {tab === "library" && (
