@@ -2,11 +2,17 @@
 import { useState } from "react";
 import ExamsList from "./ExamsList";
 import MarksEntry from "./MarksEntry";
+import Broadsheet from "./Broadsheet";
 
-const VIEWS = [["exams", "Exams"], ["marks", "Marks entry"]];
+const VIEWS = [
+  ["exams", "Exams", ExamsList],
+  ["marks", "Marks entry", MarksEntry],
+  ["board", "Broadsheet", Broadsheet],
+];
 
 export default function ExamsTab() {
   const [view, setView] = useState("exams");
+  const View = VIEWS.find(([key]) => key === view)[2];
 
   return (
     <div className="space-y-4">
@@ -23,7 +29,7 @@ export default function ExamsTab() {
           </button>
         ))}
       </div>
-      {view === "exams" ? <ExamsList /> : <MarksEntry />}
+      <View />
     </div>
   );
 }
