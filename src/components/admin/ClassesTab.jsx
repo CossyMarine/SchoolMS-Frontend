@@ -83,6 +83,7 @@ export default function ClassesTab() {
         .join(" ");
       return (
         c.name.toLowerCase().includes(q) ||
+        (c.room || "").toLowerCase().includes(q) ||
         c.streams.some((s) => s.name.toLowerCase().includes(q)) ||
         teacherNames.toLowerCase().includes(q)
       );
@@ -162,7 +163,7 @@ export default function ClassesTab() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search class, stream or teacher..."
+            placeholder="Search class, stream, teacher or room..."
             className={`${field} w-full pl-9`}
           />
         </div>
@@ -268,6 +269,9 @@ function ClassCard({
             {c.streams.length
               ? `${c.streams.length} stream${c.streams.length > 1 ? "s" : ""}: ${c.streams.map((s) => s.name).join(", ")}`
               : "No streaming"}
+          </p>
+          <p className="text-xs text-slate-500 mt-0.5">
+            <i className="fa-solid fa-location-dot mr-1" />{c.room || "No room set"}
           </p>
           {c.isGraduating ? (
             <p className="text-[10px] font-semibold text-red-600 mt-1">
