@@ -410,7 +410,7 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
           studentId={profileId}
           onClose={() => setProfileId(null)}
           onEdit={(student) => { setProfileId(null); openEdit(student); }}
-          onOpenFees={() => { setProfileId(null); onOpenFees?.(); }}
+          onOpenFees={() => { setProfileId(null); onOpenFees?.(profileId); }}
         />
       )}
 
