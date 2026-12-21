@@ -9,6 +9,7 @@ const card = "bg-white rounded-xl border border-slate-200";
 const field =
   "px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-orange-500";
 const BATCH = 5; // report cards fetched in parallel when printing a whole class
+const SAVE_CHUNK = 100; // remarks per save request (the API accepts up to 200)
 
 const gradeTone = (mean) =>
   mean >= 70 ? "bg-emerald-50 text-emerald-700" : mean >= 50 ? "bg-orange-50 text-orange-700" : "bg-red-50 text-red-700";
@@ -26,7 +27,9 @@ export default function ReportCardsTab() {
   const [error, setError] = useState("");
 
   const [preview, setPreview] = useState(null); // the student row being previewed
-  const [remarks, setRemarks] = useState({}); // studentId -> edited remark (kept for this session only)
+  const [remarks, setRemarks] = useState({}); // studentId -> current remark text (saved or being edited)
+  const [savedRemarks, setSavedRemarks] = useState({}); // studentId -> remark as stored on the server
+  const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState(null); // { done, total } while a print run is being prepared
 
   /* exams that have marks, plus school details for the header */
@@ -45,6 +48,8 @@ export default function ReportCardsTab() {
 
   /* class rankings for the chosen exam */
   useEffect(() => {
+    setRemarks({});
+    setSavedRemarks({});
     if (!examId) {
       setData(null);
       return;
@@ -71,6 +76,24 @@ export default function ReportCardsTab() {
 
   const cls = data?.classes.find((c) => c.id === classId);
   const exam = data?.exam;
+  const ready = !!data && String(data.exam._id) === examId; // summary belongs to the selected exam
+
+  /* saved remarks for the selected class */
+  useEffect(() => {
+    if (!ready || !classId) return;
+    let alive = true;
+    API.get(`/exams/${examId}/class/${classId}/remarks`)
+      .then((res) => {
+        if (!alive) return;
+        const map = Object.fromEntries(res.data.remarks.map((r) => [r.studentId, r.remark]));
+        setSavedRemarks((prev) => ({ ...prev, ...map }));
+        setRemarks((prev) => ({ ...map, ...prev })); // unsaved edits win over the server copy
+      })
+      .catch(() => {}); // remarks are optional — suggested ones are used if these can't be loaded
+    return () => {
+      alive = false;
+    };
+  }, [ready, examId, classId]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -114,6 +137,52 @@ export default function ReportCardsTab() {
       remark: remark ?? autoRemark(row.mean),
     });
 
+  /* ---- saving remarks ---- */
+
+  // entries: [{ studentId, remark }] — saved in chunks, then mirrored into local state
+  const persistRemarks = async (entries) => {
+    for (let i = 0; i < entries.length; i += SAVE_CHUNK) {
+      await API.put(`/exams/${examId}/remarks`, { classId, remarks: entries.slice(i, i + SAVE_CHUNK) });
+    }
+    const map = Object.fromEntries(entries.map((e) => [e.studentId, e.remark]));
+    setSavedRemarks((prev) => ({ ...prev, ...map }));
+    setRemarks((prev) => ({ ...prev, ...map }));
+  };
+
+  const saveOne = async (row) => {
+    const text = (remarks[row.id] ?? autoRemark(row.mean)).trim();
+    setSaving(true);
+    try {
+      await persistRemarks([{ studentId: row.id, remark: text }]);
+      toast.success(text ? "Remark saved" : "Remark removed");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save remark");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // saves the suggested (or already edited) remark for every student who has none stored yet
+  const saveMissing = async () => {
+    const todo = cls.students.filter((s) => !savedRemarks[s.id]);
+    if (!todo.length) return toast.info("Every student already has a saved remark");
+    if (!confirm(`Save a remark for ${todo.length} student${todo.length === 1 ? "" : "s"} who don't have one yet?\n\nSuggested remarks are based on each student's mean. You can still edit them one by one.`)) return;
+    const entries = todo
+      .map((s) => ({ studentId: s.id, remark: (remarks[s.id] ?? autoRemark(s.mean)).trim() }))
+      .filter((e) => e.remark);
+    setSaving(true);
+    try {
+      await persistRemarks(entries);
+      toast.success(`Saved ${entries.length} remark${entries.length === 1 ? "" : "s"}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save remarks");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ---- printing ---- */
+
   const printList = async (list) => {
     if (!list.length || progress) return;
     setProgress({ done: 0, total: list.length });
@@ -148,17 +217,29 @@ export default function ReportCardsTab() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold">Report Cards</h2>
-          <p className="text-xs text-slate-500">Preview, adjust remarks and print term report cards for a whole class</p>
+          <p className="text-xs text-slate-500">Preview, save remarks and print term report cards for a whole class</p>
         </div>
-        {cls && rows.length > 0 && (
-          <button
-            onClick={() => printList(rows)}
-            disabled={!!progress}
-            className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg"
-          >
-            <i className={`fa-solid ${progress ? "fa-spinner fa-spin" : "fa-print"}`} />
-            {progress ? `Preparing ${progress.done}/${progress.total}…` : `Print ${rows.length} report card${rows.length === 1 ? "" : "s"}`}
-          </button>
+        {cls && cls.students.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={saveMissing}
+              disabled={saving || !!progress}
+              className="flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-60 text-xs font-semibold px-4 py-2 rounded-lg"
+            >
+              <i className={`fa-solid ${saving ? "fa-spinner fa-spin" : "fa-comment-dots"} text-orange-500`} />
+              Save missing remarks
+            </button>
+            {rows.length > 0 && (
+              <button
+                onClick={() => printList(rows)}
+                disabled={!!progress}
+                className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs font-semibold px-4 py-2 rounded-lg"
+              >
+                <i className={`fa-solid ${progress ? "fa-spinner fa-spin" : "fa-print"}`} />
+                {progress ? `Preparing ${progress.done}/${progress.total}…` : `Print ${rows.length} report card${rows.length === 1 ? "" : "s"}`}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -233,13 +314,14 @@ export default function ReportCardsTab() {
                           <th className="px-5 py-3">Subjects</th>
                           <th className="px-5 py-3">Mean</th>
                           <th className="px-5 py-3">Grade</th>
+                          <th className="px-5 py-3">Remark</th>
                           <th className="px-5 py-3 text-right">Report card</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {rows.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                            <td colSpan={7} className="px-5 py-10 text-center text-slate-400">
                               {cls.students.length === 0 ? "No marks entered for this class yet" : "No student matches your search"}
                             </td>
                           </tr>
@@ -255,6 +337,13 @@ export default function ReportCardsTab() {
                               <td className="px-5 py-3 font-semibold">{s.mean}%</td>
                               <td className="px-5 py-3">
                                 <span className={`px-2 py-0.5 rounded-full font-semibold ${gradeTone(s.mean)}`}>{s.grade}</span>
+                              </td>
+                              <td className="px-5 py-3">
+                                {savedRemarks[s.id] ? (
+                                  <span className="text-emerald-700 font-semibold"><i className="fa-solid fa-check mr-1" />Saved</span>
+                                ) : (
+                                  <span className="text-slate-400">Suggested</span>
+                                )}
                               </td>
                               <td className="px-5 py-3 text-right whitespace-nowrap">
                                 <button onClick={() => setPreview(s)} className="text-orange-600 font-semibold hover:underline">
@@ -283,7 +372,10 @@ export default function ReportCardsTab() {
           fetchCard={fetchCard}
           buildHTML={buildHTML}
           remark={remarks[preview.id]}
+          saved={savedRemarks[preview.id]}
+          saving={saving}
           onRemark={(value) => setRemarks((r) => ({ ...r, [preview.id]: value }))}
+          onSave={() => saveOne(preview)}
           onClose={() => setPreview(null)}
         />
       )}
@@ -303,7 +395,7 @@ function Kpi({ label, value, hint, tone = "" }) {
 
 /* ----------------------------- single-student preview ----------------------------- */
 
-function ReportCardPreview({ row, fetchCard, buildHTML, remark, onRemark, onClose }) {
+function ReportCardPreview({ row, fetchCard, buildHTML, remark, saved, saving, onRemark, onSave, onClose }) {
   const [cardData, setCardData] = useState(null);
   const [error, setError] = useState("");
 
@@ -327,6 +419,8 @@ function ReportCardPreview({ row, fetchCard, buildHTML, remark, onRemark, onClos
 
   const html = cardData ? buildHTML(row, cardData, remark) : "";
   const suggested = autoRemark(row.mean);
+  const current = remark ?? suggested;
+  const isSaved = saved !== undefined && saved === current.trim();
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
@@ -371,13 +465,25 @@ function ReportCardPreview({ row, fetchCard, buildHTML, remark, onRemark, onClos
                 </div>
                 <textarea
                   rows={3}
-                  value={remark ?? suggested}
+                  maxLength={500}
+                  value={current}
                   onChange={(e) => onRemark(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-orange-500"
                 />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Remarks aren't stored on the server — edits are used for printing until you leave this page.
-                </p>
+                <div className="flex items-center justify-between gap-3 mt-1.5">
+                  <p className={`text-[11px] ${isSaved ? "text-emerald-600" : "text-slate-400"}`}>
+                    {isSaved
+                      ? "Saved — it prints on the card and parents see it once the exam is approved."
+                      : "Not saved yet. Unsaved text still prints from this page, but isn't stored."}
+                  </p>
+                  <button
+                    onClick={onSave}
+                    disabled={saving || isSaved}
+                    className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap"
+                  >
+                    {saving ? "Saving…" : "Save remark"}
+                  </button>
+                </div>
               </div>
             </>
           )}
