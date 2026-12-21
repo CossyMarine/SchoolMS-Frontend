@@ -5,7 +5,6 @@ import API from "../../api/axios";
 import { useAuth } from "../../hooks/useAuth";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
 import AcademicYearsSection from "./settings/AcademicYearsSection";
-import FeeTypesSection from "./settings/FeeTypesSection";
 import ActivityLogSection from "./settings/ActivityLogSection";
 
 const card = "bg-white rounded-xl border border-slate-200";
@@ -18,7 +17,6 @@ const saveBtn =
 const SECTIONS = [
   { key: "profile", label: "School profile", icon: "fa-school" },
   { key: "academic", label: "Academic calendar", icon: "fa-calendar-days" },
-  { key: "fees", label: "Fee types", icon: "fa-receipt" },
   { key: "admissions", label: "Admissions", icon: "fa-user-plus" },
   { key: "grading", label: "Grading & numbering", icon: "fa-ranking-star" },
   { key: "security", label: "Security", icon: "fa-lock" },
@@ -46,7 +44,7 @@ export default function SettingsTab() {
     <div className="space-y-5">
       <div>
         <h2 className="text-2xl font-bold">Settings</h2>
-        <p className="text-xs text-slate-500">School profile, academic calendar, fees, grading and security</p>
+        <p className="text-xs text-slate-500">School profile, academic calendar, grading and security. Fees are set up under Fees &amp; Arrears → Fee Setup.</p>
       </div>
 
       <div className="grid md:grid-cols-[210px_1fr] gap-5 items-start">
@@ -76,7 +74,6 @@ export default function SettingsTab() {
             <>
               {section === "profile" && <ProfileSection key={school.updatedAt} school={school} onSaved={load} />}
               {section === "academic" && <AcademicYearsSection school={school} onChanged={load} />}
-              {section === "fees" && <FeeTypesSection school={school} onChanged={load} />}
               {section === "admissions" && <AdmissionsSection school={school} onChanged={load} />}
               {section === "grading" && <GradingSection key={school.updatedAt} school={school} onSaved={load} />}
               {section === "security" && <SecuritySection />}
