@@ -1,40 +1,57 @@
-// src/components/admin/fees/StudentsView.jsx
+// src/components/admin/fees/StudentsView.jsx — students, arrears, filters, bulk actions, Excel
 import { useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import { printHTML, statementHTML, receiptHTML, fmtDate } from "../../../utils/printDoc";
 import { card, btn, btnO, inp, lbl, kes, errMsg, localISO, todayISO, dateOnly, withBalances, Stat, Badge } from "./shared";
+import { parseArrearsFile, arrearsTemplate } from "./feeExcel";
 
 const PER = 25;
-const BLANK = { q: "", level: "", classId: "", stream: "", status: "", sp: "", pmin: "", pmax: "", bmin: "", bmax: "", sort: "adm" };
+const BLANK = { q: "", classId: "", status: "", level: "", stream: "", sp: "", pmin: "", pmax: "", bmin: "", bmax: "", sort: "adm" };
 const num = (v) => (v === "" ? null : Number(v));
+
+const STATUS = [
+  ["", "All"],
+  ["owing", "Owing"],
+  ["arrears", "Has arrears"],
+  ["partial", "Part-paid"],
+  ["none", "Nothing paid"],
+  ["cleared", "Cleared"],
+  ["noinv", "No invoice"],
+];
+const IS = {
+  owing: (s) => s.balance > 0,
+  arrears: (s) => s.arrears > 0,
+  partial: (s) => s.paid > 0 && s.balance > 0,
+  none: (s) => s.billed > 0 && s.paid === 0,
+  cleared: (s) => s.billed > 0 && s.balance <= 0,
+  noinv: (s) => s.billed === 0,
+};
+const SORTS = { adm: "Adm no", name: "Name", "bal-d": "Balance high → low", "bal-a": "Balance low → high", "arr-d": "Arrears high → low", "paid-d": "Paid high → low" };
 
 export default function StudentsView({ students, sponsors, classes, school, loading, open, onChanged }) {
   const [f, setF] = useState(BLANK);
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState({});
   const [busy, setBusy] = useState("");
-  const fileRef = useRef(null);
+  const [panel, setPanel] = useState(false);
+  const payFile = useRef(null);
+  const arrFile = useRef(null);
 
-  const set = (k) => (e) => {
-    setF((p) => ({ ...p, [k]: e.target.value }));
-    setPage(1);
-  };
+  const patch = (p) => { setF((x) => ({ ...x, ...p })); setPage(1); };
+  const set = (k) => (e) => patch({ [k]: e.target.value });
 
   const streams = useMemo(() => [...new Set(students.map((s) => s.stream).filter(Boolean))].sort(), [students]);
 
-  const rows = useMemo(() => {
+  // everything except the status chip, so chip counts react to the other filters
+  const base = useMemo(() => {
     const q = f.q.trim().toLowerCase();
     const [pmin, pmax, bmin, bmax] = [num(f.pmin), num(f.pmax), num(f.bmin), num(f.bmax)];
-    const list = students.filter((s) => {
+    return students.filter((s) => {
       if (q && !s.name.toLowerCase().includes(q) && !s.admissionNumber.toLowerCase().includes(q)) return false;
       if (f.level && s.level !== f.level) return false;
       if (f.classId && s.classId !== f.classId) return false;
       if (f.stream && s.stream !== f.stream) return false;
-      if (f.status === "cleared" && !(s.billed > 0 && s.balance <= 0)) return false;
-      if (f.status === "partial" && !(s.paid > 0 && s.balance > 0)) return false;
-      if (f.status === "none" && !(s.billed > 0 && s.paid === 0)) return false;
-      if (f.status === "noinv" && s.billed !== 0) return false;
       if (f.sp === "yes" && !s.sponsor) return false;
       if (f.sp === "no" && s.sponsor) return false;
       if (f.sp && f.sp !== "yes" && f.sp !== "no" && s.sponsor?.id !== f.sp) return false;
@@ -44,31 +61,50 @@ export default function StudentsView({ students, sponsors, classes, school, load
       if (bmax !== null && s.balance > bmax) return false;
       return true;
     });
+  }, [students, f]);
+
+  const counts = useMemo(() => Object.fromEntries(STATUS.map(([k]) => [k, k ? base.filter(IS[k]).length : base.length])), [base]);
+
+  const rows = useMemo(() => {
+    const list = f.status ? base.filter(IS[f.status]) : [...base];
     const by = {
       adm: (a, b) => a.admissionNumber.localeCompare(b.admissionNumber),
       name: (a, b) => a.name.localeCompare(b.name),
       "bal-d": (a, b) => b.balance - a.balance,
       "bal-a": (a, b) => a.balance - b.balance,
+      "arr-d": (a, b) => b.arrears - a.arrears,
       "paid-d": (a, b) => b.paid - a.paid,
     }[f.sort];
     return list.sort(by);
-  }, [students, f]);
+  }, [base, f.status, f.sort]);
+
+  // active filters shown as removable chips
+  const className = (id) => classes.find((c) => c._id === id)?.name || "";
+  const spName = (v) => (v === "yes" ? "Sponsored" : v === "no" ? "Not sponsored" : sponsors.find((z) => z.id === v)?.name || "");
+  const active = [
+    f.level && ["level", `Level: ${f.level.toUpperCase()}`],
+    f.stream && ["stream", `Stream: ${f.stream}`],
+    f.sp && ["sp", spName(f.sp)],
+    (f.pmin || f.pmax) && [["pmin", "pmax"], `Paid ${f.pmin || 0}–${f.pmax || "∞"}`],
+    (f.bmin || f.bmax) && [["bmin", "bmax"], `Balance ${f.bmin || 0}–${f.bmax || "∞"}`],
+  ].filter(Boolean);
+  const advancedCount = active.length;
+  const clearKeys = (keys) => patch(Object.fromEntries([].concat(keys).map((k) => [k, ""])));
 
   const pages = Math.max(1, Math.ceil(rows.length / PER));
   const pg = Math.min(page, pages);
   const shown = rows.slice((pg - 1) * PER, pg * PER);
 
-  const billed = rows.reduce((a, s) => a + s.billed, 0);
+  const billed = rows.reduce((a, s) => a + s.yearBilled, 0);
   const paid = rows.reduce((a, s) => a + s.paid, 0);
-  const pledges = rows.reduce((a, s) => a + s.pledge, 0);
+  const owed = rows.reduce((a, s) => a + s.balance, 0);
+  const arrears = rows.reduce((a, s) => a + s.arrears, 0);
   const pickedCount = Object.values(picked).filter(Boolean).length;
   const targets = () => (pickedCount ? rows.filter((s) => picked[s.id]) : rows);
-
   const pickAll = (v) => setPicked((p) => ({ ...p, ...Object.fromEntries(rows.map((s) => [s.id, v])) }));
 
   const Y = new Date().getFullYear();
   const [Y0, Y1] = [`${Y}-01-01`, `${Y}-12-31`];
-
   const fetchSlim = async () => (await API.get("/fees/payments", { params: { slim: 1, limit: 10000 }, timeout: 60000 })).data.payments;
 
   const bulkStatements = async () => {
@@ -97,16 +133,14 @@ export default function StudentsView({ students, sponsors, classes, school, load
       const all = await fetchSlim();
       const docs = [];
       T.forEach((s) => {
-        const last = all.find((p) => p.student === s.id && p.status !== "reversed"); // newest first
+        const last = all.find((p) => p.student === s.id && p.status !== "reversed");
         if (!last) return;
-        docs.push(
-          receiptHTML({
-            school,
-            p: { ...last, sponsor: last.sponsorId ? s.sponsor?.name || "Sponsor" : null, recordedBy: "", student: { admissionNumber: s.admissionNumber, name: s.name, className: s.className } },
-            balanceLabel: "Current balance",
-            balance: s.balance,
-          })
-        );
+        docs.push(receiptHTML({
+          school,
+          p: { ...last, sponsor: last.sponsorId ? s.sponsor?.name || "Sponsor" : null, recordedBy: "", student: { admissionNumber: s.admissionNumber, name: s.name, className: s.className } },
+          balanceLabel: "Current balance",
+          balance: s.balance,
+        }));
       });
       if (!docs.length) return toast.info("No payments to print");
       printHTML(docs.join(""));
@@ -127,14 +161,17 @@ export default function StudentsView({ students, sponsors, classes, school, load
       const all = (await fetchSlim()).filter((p) => ids.has(p.student) && p.status !== "reversed");
 
       const fees = T.map((s) => ({
-        "Adm No": s.admissionNumber, Name: s.name, Class: s.className, Stream: s.stream, Fee: s.billed,
+        "Adm No": s.admissionNumber, Name: s.name, Class: s.className, Stream: s.stream, "Fees this year": s.yearBilled,
+        "Arrears b/f (earlier years)": s.arrearsBF, "Arrears (earlier terms)": s.arrearsTerms, "Total billed": s.billed,
         Sponsor: s.sponsor?.name || "", "Sponsor Pledge": s.pledge, "Sponsor Outstanding": s.sponsorOutstanding,
-        Paid: s.paid, Arrears: s.balance, "Parent Due": s.parentDue,
+        Paid: s.paid, Balance: s.balance, "Parent Due": s.parentDue,
         "% Paid": s.billed ? Math.round((s.paid / s.billed) * 100) : 0, "Last Payment": dateOnly(s.lastPaidAt),
       }));
       fees.push({
-        "Adm No": "TOTAL", Fee: T.reduce((a, s) => a + s.billed, 0), "Sponsor Pledge": T.reduce((a, s) => a + s.pledge, 0),
-        Paid: T.reduce((a, s) => a + s.paid, 0), Arrears: T.reduce((a, s) => a + s.balance, 0), "Parent Due": T.reduce((a, s) => a + s.parentDue, 0),
+        "Adm No": "TOTAL", "Fees this year": T.reduce((a, s) => a + s.yearBilled, 0), "Arrears b/f (earlier years)": T.reduce((a, s) => a + s.arrearsBF, 0),
+        "Arrears (earlier terms)": T.reduce((a, s) => a + s.arrearsTerms, 0), "Total billed": T.reduce((a, s) => a + s.billed, 0),
+        "Sponsor Pledge": T.reduce((a, s) => a + s.pledge, 0), Paid: T.reduce((a, s) => a + s.paid, 0),
+        Balance: T.reduce((a, s) => a + s.balance, 0), "Parent Due": T.reduce((a, s) => a + s.parentDue, 0),
       });
       const tx = all.map((p) => ({
         Date: dateOnly(p.date), Receipt: p.receiptNumber, "Adm No": byId.get(p.student)?.admissionNumber, Student: byId.get(p.student)?.name,
@@ -154,22 +191,18 @@ export default function StudentsView({ students, sponsors, classes, school, load
     }
   };
 
-  const template = async () => {
+  const payTemplate = async () => {
     const XLSX = await import("xlsx");
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(
-      wb,
-      XLSX.utils.aoa_to_sheet([
-        ["Adm No", "Amount", "Date", "Method", "Reference", "Sponsor"],
-        ["ADM-2026-001", 5000, todayISO(), "M-Pesa", "QWE123ABC", ""],
-        ["ADM-2026-002", 15000, todayISO(), "Sponsor", "EFT-5521", "County Bursary Fund"],
-      ]),
-      "Payments"
-    );
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ["Adm No", "Amount", "Date", "Method", "Reference", "Sponsor"],
+      ["ADM-2026-001", 5000, todayISO(), "M-Pesa", "QWE123ABC", ""],
+      ["ADM-2026-002", 15000, todayISO(), "Sponsor", "EFT-5521", "County Bursary Fund"],
+    ]), "Payments");
     XLSX.writeFile(wb, "payments-import-template.xlsx");
   };
 
-  const importFile = async (e) => {
+  const importPayments = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -187,11 +220,8 @@ export default function StudentsView({ students, sponsors, classes, school, load
         d = d instanceof Date ? localISO(d) : /^\d{4}-\d{2}-\d{2}/.test(String(d)) ? String(d).slice(0, 10) : "";
         return {
           admissionNumber: String(g("admno", "adm", "admission", "admissionnumber")).trim(),
-          amount: Number(g("amount")),
-          date: d,
-          method: String(g("method")).trim(),
-          reference: String(g("reference", "ref")).trim(),
-          sponsor: String(g("sponsor")).trim(),
+          amount: Number(g("amount")), date: d, method: String(g("method")).trim(),
+          reference: String(g("reference", "ref")).trim(), sponsor: String(g("sponsor")).trim(),
         };
       });
       const res = await API.post("/fees/payments/import", { rows: rowsOut }, { timeout: 180000 });
@@ -204,76 +234,128 @@ export default function StudentsView({ students, sponsors, classes, school, load
     }
   };
 
-  const sel = (k, children) => (
-    <label className={lbl}>
-      {k.label}
-      <select value={f[k.key]} onChange={set(k.key)} className={`${inp} mt-1`}>{children}</select>
-    </label>
-  );
-  const numIn = (label, key) => (
-    <label className={lbl}>
-      {label}
-      <input type="number" min="0" value={f[key]} onChange={set(key)} className={`${inp} mt-1`} />
-    </label>
-  );
+  const importArrears = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy("import");
+    try {
+      const rowsOut = await parseArrearsFile(file);
+      if (!rowsOut.length) return toast.info("No rows found in that file");
+      const res = await API.post("/fees/opening-balances/import", { rows: rowsOut }, { timeout: 180000 });
+      open({ type: "importResult", result: res.data });
+      onChanged();
+    } catch (err) {
+      toast.error(errMsg(err, "Import failed"));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const remind = () => {
+    const T = targets().filter((s) => s.parentDue > 0);
+    T.length ? open({ type: "remind", ids: T.map((s) => s.id) }) : toast.info("No parents with balances");
+  };
+
+  const menuItem = "w-full text-left px-3 py-2 hover:bg-slate-50";
 
   return (
     <div className="space-y-4">
-      <div className={`${card} p-4 print:hidden`}>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-          <label className={`${lbl} col-span-2`}>
-            Search
-            <input value={f.q} onChange={set("q")} placeholder="Name or adm no..." className={`${inp} mt-1`} />
-          </label>
-          {sel({ label: "Level", key: "level" }, <>
-            <option value="">All levels</option><option value="primary">Primary</option><option value="jss">JSS</option><option value="secondary">Secondary</option>
-          </>)}
-          {sel({ label: "Class", key: "classId" }, <>
-            <option value="">All classes</option>{classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-          </>)}
-          {sel({ label: "Stream", key: "stream" }, <>
-            <option value="">All streams</option>{streams.map((s) => <option key={s}>{s}</option>)}
-          </>)}
-          {sel({ label: "Status", key: "status" }, <>
-            <option value="">All</option><option value="cleared">Cleared</option><option value="partial">Partial</option>
-            <option value="none">Nothing paid</option><option value="noinv">No invoice</option>
-          </>)}
-          {sel({ label: "Sponsorship", key: "sp" }, <>
-            <option value="">All</option><option value="yes">Sponsored</option><option value="no">Not sponsored</option>
-            {sponsors.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-          </>)}
-          {numIn("Paid from (KES)", "pmin")}
-          {numIn("Paid to (KES)", "pmax")}
-          {numIn("Arrears from (KES)", "bmin")}
-          {numIn("Arrears to (KES)", "bmax")}
-          {sel({ label: "Sort by", key: "sort" }, <>
-            <option value="adm">Adm no</option><option value="name">Name</option><option value="bal-d">Arrears high-low</option>
-            <option value="bal-a">Arrears low-high</option><option value="paid-d">Paid high-low</option>
-          </>)}
-          <button type="button" onClick={() => { setF(BLANK); setPage(1); }} className={`${btn} self-end`}>Clear filters</button>
+      {/* ---------------- filters: the 3 you use most are always visible, the rest fold away ---------------- */}
+      <div className={`${card} p-4 space-y-3 print:hidden`}>
+        <div className="flex flex-wrap gap-2">
+          <div className="relative flex-1 min-w-[220px]">
+            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
+            <input value={f.q} onChange={set("q")} placeholder="Search name or admission number…" className={`${inp} pl-8 py-2.5`} />
+          </div>
+          <select value={f.classId} onChange={set("classId")} className={`${inp} w-auto py-2.5`}>
+            <option value="">All classes</option>
+            {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+          </select>
+          <button onClick={() => setPanel((p) => !p)} className={panel || advancedCount ? btnO : btn}>
+            <i className="fa-solid fa-sliders mr-1" />More filters{advancedCount ? ` (${advancedCount})` : ""}
+          </button>
         </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {STATUS.map(([k, label]) => (
+            <button key={k} onClick={() => patch({ status: k })}
+              className={`text-xs font-semibold px-3 py-1.5 rounded-full border ${f.status === k ? "bg-slate-800 border-slate-800 text-white" : "border-slate-300 bg-white hover:bg-slate-50"}`}>
+              {label} <span className={f.status === k ? "text-slate-300" : "text-slate-400"}>{counts[k]}</span>
+            </button>
+          ))}
+        </div>
+
+        {panel && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+            <label className={lbl}>Level
+              <select value={f.level} onChange={set("level")} className={`${inp} mt-1`}>
+                <option value="">All levels</option><option value="primary">Primary</option><option value="jss">JSS</option><option value="secondary">Secondary</option>
+              </select>
+            </label>
+            <label className={lbl}>Stream
+              <select value={f.stream} onChange={set("stream")} className={`${inp} mt-1`}>
+                <option value="">All streams</option>{streams.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className={lbl}>Sponsorship
+              <select value={f.sp} onChange={set("sp")} className={`${inp} mt-1`}>
+                <option value="">All</option><option value="yes">Sponsored</option><option value="no">Not sponsored</option>
+                {sponsors.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+              </select>
+            </label>
+            <label className={lbl}>Sort by
+              <select value={f.sort} onChange={set("sort")} className={`${inp} mt-1`}>
+                {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+            {[["Paid from (KES)", "pmin"], ["Paid to (KES)", "pmax"], ["Balance from (KES)", "bmin"], ["Balance to (KES)", "bmax"]].map(([l, k]) => (
+              <label key={k} className={lbl}>{l}
+                <input type="number" min="0" value={f[k]} onChange={set(k)} className={`${inp} mt-1`} />
+              </label>
+            ))}
+          </div>
+        )}
+
+        {(active.length > 0 || f.q || f.classId || f.status) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="text-slate-400">Showing:</span>
+            {f.classId && <Chip label={className(f.classId)} onX={() => clearKeys("classId")} />}
+            {f.status && <Chip label={STATUS.find(([k]) => k === f.status)[1]} onX={() => clearKeys("status")} />}
+            {active.map(([k, label]) => <Chip key={label} label={label} onX={() => clearKeys(k)} />)}
+            <button onClick={() => { setF(BLANK); setPage(1); }} className="text-orange-600 font-semibold ml-1">Clear all</button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <Stat label="Students" value={rows.length} />
-        <Stat label="Billed" value={kes(billed)} />
+        <Stat label="Fees this year" value={kes(billed)} />
         <Stat label="Collected" value={kes(paid)} />
-        <Stat label="Arrears" value={kes(rows.reduce((a, s) => a + s.balance, 0))} red />
-        <Stat label="Collection rate" value={`${billed ? Math.round((paid / billed) * 100) : 0}%`} />
-        <Stat label="Sponsor pledges" value={kes(pledges)} />
+        <Stat label="Arrears (earlier terms)" value={kes(arrears)} red={arrears > 0} />
+        <Stat label="Total owed" value={kes(owed)} red />
+        <Stat label="Collection rate" value={`${billed + arrears ? Math.round((paid / (billed + arrears)) * 100) : 0}%`} />
       </div>
 
       <div className="flex flex-wrap gap-2 items-center print:hidden">
         <span className="text-xs text-slate-500 mr-auto">
-          {pickedCount ? `${pickedCount} selected: actions apply to selected students` : `No selection: actions apply to all ${rows.length} filtered students`}
+          {pickedCount ? `${pickedCount} selected — actions apply to them` : `Actions apply to all ${rows.length} filtered students`}
         </span>
-        <button onClick={bulkStatements} disabled={!!busy} className={btn}><i className="fa-solid fa-print text-orange-500 mr-1" />{busy === "stmt" ? "Preparing…" : "Print statements"}</button>
-        <button onClick={bulkReceipts} disabled={!!busy} className={btn}><i className="fa-solid fa-receipt text-orange-500 mr-1" />{busy === "rcpt" ? "Preparing…" : "Print last receipts"}</button>
-        <button onClick={() => { const T = targets().filter((s) => s.parentDue > 0); T.length ? open({ type: "remind", ids: T.map((s) => s.id) }) : toast.info("No parents with balances"); }} className={btn}><i className="fa-solid fa-paper-plane text-orange-500 mr-1" />Reminders</button>
-        <button onClick={exportXLSX} disabled={!!busy} className={btnO}><i className="fa-solid fa-file-excel mr-1" />{busy === "xlsx" ? "Exporting…" : "Export Excel"}</button>
-        <button onClick={() => fileRef.current?.click()} disabled={!!busy} className={btn}><i className="fa-solid fa-file-import text-orange-500 mr-1" />{busy === "import" ? "Importing…" : "Import payments"}</button>
-        <button onClick={template} className={btn}>Template</button>
-        <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importFile} />
+        <button onClick={bulkStatements} disabled={!!busy} className={btn}><i className="fa-solid fa-print text-orange-500 mr-1" />{busy === "stmt" ? "Preparing…" : "Statements"}</button>
+        <button onClick={bulkReceipts} disabled={!!busy} className={btn}><i className="fa-solid fa-receipt text-orange-500 mr-1" />{busy === "rcpt" ? "Preparing…" : "Last receipts"}</button>
+        <button onClick={remind} className={btn}><i className="fa-solid fa-paper-plane text-orange-500 mr-1" />Reminders</button>
+        <details className="relative">
+          <summary className={`${btnO} list-none cursor-pointer`}><i className="fa-solid fa-file-excel mr-1" />{busy === "xlsx" || busy === "import" ? "Working…" : "Excel"}</summary>
+          <div className="absolute right-0 z-20 mt-1 w-60 bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-xs">
+            <button className={menuItem} disabled={!!busy} onClick={exportXLSX}>Export fees &amp; arrears</button>
+            <button className={`${menuItem} border-t border-slate-100`} disabled={!!busy} onClick={() => payFile.current?.click()}>Import payments</button>
+            <button className={menuItem} onClick={payTemplate}>Payments template</button>
+            <button className={`${menuItem} border-t border-slate-100`} disabled={!!busy} onClick={() => arrFile.current?.click()}>Import opening arrears</button>
+            <button className={menuItem} onClick={arrearsTemplate}>Opening arrears template</button>
+          </div>
+        </details>
+        <input ref={payFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importPayments} />
+        <input ref={arrFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importArrears} />
       </div>
 
       <div className={`${card} overflow-x-auto`}>
@@ -282,16 +364,16 @@ export default function StudentsView({ students, sponsors, classes, school, load
             <tr>
               <th className="px-3 py-3"><input type="checkbox" title="Select all filtered" onChange={(e) => pickAll(e.target.checked)} /></th>
               <th className="px-3 py-3">Adm</th><th className="px-3 py-3">Student</th><th className="px-3 py-3">Class</th>
-              <th className="px-3 py-3">Fee</th><th className="px-3 py-3">Sponsor</th><th className="px-3 py-3">Paid</th>
-              <th className="px-3 py-3 w-28">Progress</th><th className="px-3 py-3">Balance</th><th className="px-3 py-3">Last paid</th>
-              <th className="px-3 py-3 text-right print:hidden">Actions</th>
+              <th className="px-3 py-3">Fees</th><th className="px-3 py-3">Arrears</th><th className="px-3 py-3">Sponsor</th>
+              <th className="px-3 py-3">Paid</th><th className="px-3 py-3 w-28">Progress</th><th className="px-3 py-3">Balance</th>
+              <th className="px-3 py-3">Last paid</th><th className="px-3 py-3 text-right print:hidden">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <tr><td colSpan={11} className="p-6 text-center text-slate-400">Loading…</td></tr>
+              <tr><td colSpan={12} className="p-6 text-center text-slate-400">Loading…</td></tr>
             ) : shown.length === 0 ? (
-              <tr><td colSpan={11} className="p-6 text-center text-slate-400">No students match these filters</td></tr>
+              <tr><td colSpan={12} className="p-6 text-center text-slate-400">No students match these filters</td></tr>
             ) : (
               shown.map((s) => {
                 const p = s.billed ? Math.min(100, Math.round((s.paid / s.billed) * 100)) : 0;
@@ -301,7 +383,15 @@ export default function StudentsView({ students, sponsors, classes, school, load
                     <td className="px-3 py-2 font-mono font-semibold">{s.admissionNumber}</td>
                     <td className="px-3 py-2">{s.name}</td>
                     <td className="px-3 py-2">{s.className}{s.stream ? ` ${s.stream}` : ""}</td>
-                    <td className="px-3 py-2">{s.billed ? kes(s.billed) : <span className="text-slate-300">—</span>}</td>
+                    <td className="px-3 py-2">{s.yearBilled ? kes(s.yearBilled) : <span className="text-slate-300">—</span>}</td>
+                    <td className="px-3 py-2">
+                      {s.arrears > 0 ? (
+                        <>
+                          <span className="font-semibold text-red-600">{kes(s.arrears)}</span>
+                          <div className="text-[10px] text-slate-400">{[s.arrearsBF && `earlier years ${kes(s.arrearsBF)}`, s.arrearsTerms && `earlier terms ${kes(s.arrearsTerms)}`].filter(Boolean).join(" · ")}</div>
+                        </>
+                      ) : <span className="text-slate-300">—</span>}
+                    </td>
                     <td className="px-3 py-2">
                       {s.sponsor ? (
                         <>
@@ -321,9 +411,14 @@ export default function StudentsView({ students, sponsors, classes, school, load
                     <td className="px-3 py-2 text-slate-500">{s.lastPaidAt ? fmtDate(s.lastPaidAt) : "—"}</td>
                     <td className="px-3 py-2 text-right print:hidden">
                       <button onClick={() => open({ type: "pay", studentId: s.id })} className="text-orange-600 font-semibold hover:underline mr-3">Pay</button>
-                      <button onClick={() => open({ type: "statement", studentId: s.id })} className="text-slate-600 hover:underline mr-3">Statement</button>
-                      <button onClick={() => open({ type: "assign", studentId: s.id })} className="text-blue-600 hover:underline mr-3">Sponsor</button>
-                      <button onClick={() => (s.parentDue > 0 ? open({ type: "remind", ids: [s.id] }) : toast.info("Nothing due from the parent"))} className="text-slate-500 hover:underline">Remind</button>
+                      <details className="relative inline-block text-left">
+                        <summary className="list-none cursor-pointer text-slate-400 hover:text-slate-700 px-1"><i className="fa-solid fa-ellipsis-vertical" /></summary>
+                        <div className="absolute right-0 z-20 mt-1 w-36 bg-white border border-slate-200 rounded-lg shadow-lg py-1">
+                          <button className={menuItem} onClick={() => open({ type: "statement", studentId: s.id })}>Statement</button>
+                          <button className={menuItem} onClick={() => open({ type: "assign", studentId: s.id })}>Sponsor</button>
+                          <button className={menuItem} onClick={() => (s.parentDue > 0 ? open({ type: "remind", ids: [s.id] }) : toast.info("Nothing due from the parent"))}>Remind</button>
+                        </div>
+                      </details>
                     </td>
                   </tr>
                 );
@@ -341,5 +436,14 @@ export default function StudentsView({ students, sponsors, classes, school, load
         </div>
       </div>
     </div>
+  );
+}
+
+function Chip({ label, onX }) {
+  return (
+    <span className="inline-flex items-center gap-1 bg-orange-50 text-orange-700 border border-orange-200 rounded-full pl-2.5 pr-1.5 py-0.5 font-semibold">
+      {label}
+      <button onClick={onX} className="text-orange-400 hover:text-orange-700" aria-label={`Remove ${label}`}><i className="fa-solid fa-xmark text-[9px]" /></button>
+    </span>
   );
 }
