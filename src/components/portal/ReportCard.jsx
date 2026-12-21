@@ -6,6 +6,7 @@ export default function ReportCard({ studentId, classId, compact }) {
   const [exams, setExams] = useState([]); // approved (published) exams only
   const [selectedExamId, setSelectedExamId] = useState(null);
   const [report, setReport] = useState(null);
+  const [remark, setRemark] = useState("");
   const [loading, setLoading] = useState(true);
 
   // Only approved exams are published to parents — the API returns 403 for the rest,
@@ -35,15 +36,20 @@ export default function ReportCard({ studentId, classId, compact }) {
   useEffect(() => {
     if (!selectedExamId) {
       setReport(null);
+      setRemark("");
       return;
     }
     let alive = true;
     setLoading(true);
     setReport(null);
+    setRemark("");
     API.get(`/exams/${selectedExamId}/student/${studentId}`)
       .then((res) => alive && setReport(res.data))
       .catch(() => alive && setReport(null))
       .finally(() => alive && setLoading(false));
+    API.get(`/exams/${selectedExamId}/student/${studentId}/remark`)
+      .then((res) => alive && setRemark(res.data.remark || ""))
+      .catch(() => alive && setRemark(""));
     return () => {
       alive = false;
     };
@@ -130,6 +136,13 @@ export default function ReportCard({ studentId, classId, compact }) {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {!compact && remark && (
+            <div className="mt-4 border border-gray-200 rounded-lg p-3 bg-gray-50">
+              <p className="text-[10px] font-bold uppercase text-gray-500 mb-1">Class teacher's remarks</p>
+              <p className="text-xs text-gray-700">{remark}</p>
             </div>
           )}
         </>
