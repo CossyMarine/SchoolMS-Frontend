@@ -12,11 +12,11 @@ import LedgerView from "./fees/LedgerView";
 import AuditView from "./fees/AuditView";
 import { BillingModal } from "./fees/FeeSetupModals";
 import {
-  PayModal, StatementModal, ReverseModal, SponsorFormModal, AssignSponsorModal,
+  PayModal, StatementModal, ReverseModal, SponsorFormModal,
   SponsorStudentsModal, SponsorPayModal, RemindModal, ImportResultModal,
 } from "./fees/FeesModals";
-
 import { AssignSponsorModal } from "./fees/SponsorModal";
+import BursaryModal from "./fees/BursaryModal";
 
 const TABS = [
   ["students", "Students & Arrears"],
@@ -91,6 +91,7 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
             {roster.academicYear ? ` · ${roster.academicYear}` : ""}
           </p>
         </div>
+        <button onClick={() => open({ type: "bursary" })} className={`${btn} ml-auto print:hidden`}>Record bursary</button>
         <button onClick={() => open({ type: "pay" })} className={`${btnO} print:hidden`}><i className="fa-solid fa-plus mr-1" />Record payment</button>
       </div>
 
@@ -130,6 +131,7 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
       {modal?.type === "pay" && (
         <PayModal students={students} student={student} school={school} onClose={close} onSaved={changed} />
       )}
+      {modal?.type === "bursary" && <BursaryModal students={students} onClose={close} onSaved={changed} />}
       {modal?.type === "statement" && student && (
         <StatementModal
           student={student} school={school} isAdmin={isAdmin} refreshKey={refreshKey} onClose={close}
