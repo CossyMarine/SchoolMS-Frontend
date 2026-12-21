@@ -4,6 +4,8 @@ import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import { useAuth } from "../../../hooks/useAuth";
 import { btn, btnO, kes } from "./shared";
+import Select from "../../ui/Select";
+import AuditTrail from "../AuditTrail";
 
 const EMPTY = { studentId: "", type: "waiver", amount: "", reason: "" };
 const input = "w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white";
@@ -13,6 +15,7 @@ export default function AuditView({ students, onChanged }) {
   const [items, setItems] = useState([]);
   const [chain, setChain] = useState(null);
   const [form, setForm] = useState(EMPTY);
+  const [pending, setPending] = useState(null); // { id, approve } awaiting confirmation
 
   const run = async (action) => {
     try {
@@ -50,7 +53,7 @@ export default function AuditView({ students, onChanged }) {
   };
 
   const decide = (id, approve) => {
-    if (!window.confirm(approve ? "Approve this adjustment?" : "Reject this adjustment?")) return;
+    setPending(null);
     run(async () => {
       await API.patch(`/fees/adjustments/${id}`, { approve });
       await load();
@@ -61,14 +64,14 @@ export default function AuditView({ students, onChanged }) {
   return (
     <div className="space-y-4">
       <form onSubmit={submit} className="bg-white border border-slate-200 rounded-xl p-4 grid md:grid-cols-5 gap-2">
-        <select required value={form.studentId} onChange={set("studentId")} className={input}>
+        <Select required value={form.studentId} onChange={set("studentId")} className={input}>
           <option value="">Student</option>
           {students.map((s) => <option key={s.id} value={s.id}>{s.admissionNumber} · {s.name}</option>)}
-        </select>
-        <select value={form.type} onChange={set("type")} className={input}>
+        </Select>
+        <Select value={form.type} onChange={set("type")} className={input}>
           <option value="waiver">Waiver (reduce fee)</option>
           <option value="surcharge">Surcharge (add fee)</option>
-        </select>
+        </Select>
         <input required type="number" min="1" step="1" value={form.amount} onChange={set("amount")} placeholder="Amount (KES)" className={input} />
         <input required minLength={6} value={form.reason} onChange={set("reason")} placeholder="Reason" className={input} />
         <button className={btnO}>Submit for review</button>
@@ -88,15 +91,24 @@ export default function AuditView({ students, onChanged }) {
               <span className="font-semibold capitalize">{a.status} by {a.reviewedBy?.fullName}</span>
             ) : a.requestedBy?._id === user?._id ? (
               <span className="text-slate-400">Awaiting a second person</span>
+            ) : pending?.id === a._id ? (
+              <>
+                <span className="font-semibold">{pending.approve ? "Approve" : "Reject"} {kes(a.amount)}?</span>
+                <button onClick={() => decide(a._id, pending.approve)} className={btnO}>Confirm</button>
+                <button onClick={() => setPending(null)} className={btn}>Cancel</button>
+              </>
             ) : (
               <>
-                <button onClick={() => decide(a._id, true)} className={btnO}>Approve</button>
-                <button onClick={() => decide(a._id, false)} className={btn}>Reject</button>
+                <button onClick={() => setPending({ id: a._id, approve: true })} className={btnO}>Approve</button>
+                <button onClick={() => setPending({ id: a._id, approve: false })} className={btn}>Reject</button>
               </>
             )}
           </div>
         ))}
       </div>
+
+      <h3 className="font-bold text-sm">Fees and arrears history</h3>
+      <AuditTrail scope="fees" />
 
       {chain && (
         <div className="bg-white border border-slate-200 rounded-xl p-4">
