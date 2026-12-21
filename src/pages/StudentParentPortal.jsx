@@ -7,6 +7,7 @@ import FeeStatement from "../components/portal/FeeStatement";
 import ReportCard from "../components/portal/ReportCard";
 import BorrowedBooks from "../components/portal/BorrowedBooks";
 import NoticesPanel from "../components/portal/NoticesPanel";
+import StudentInsights from "../components/portal/StudentInsights";
 import Timetable from "../components/Timetable";
 
 const NAV_ITEMS = [
@@ -72,9 +73,12 @@ export default function StudentParentPortal() {
           <WelcomeBanner student={activeChild} />
 
           {tab === "overview" && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-              <FeeStatement studentId={activeChild._id} compact />
-              <ReportCard studentId={activeChild._id} classId={activeChild.class?._id} compact />
+            <div className="space-y-6 mt-6">
+              <StudentInsights studentId={activeChild._id} />
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <FeeStatement studentId={activeChild._id} compact />
+                <ReportCard studentId={activeChild._id} classId={activeChild.class?._id} compact />
+              </div>
             </div>
           )}
           {tab === "fees" && <div className="mt-6"><FeeStatement studentId={activeChild._id} /></div>}
