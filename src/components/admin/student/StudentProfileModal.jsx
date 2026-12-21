@@ -1,4 +1,4 @@
-// src/components/admin/StudentProfileModal.jsx
+// src/components/admin/student/StudentProfileModal.jsx
 import { useEffect, useState } from "react";
 import API from "../../../api/axios";
 
@@ -38,6 +38,86 @@ function Meter({ pct, color = "bg-orange-500" }) {
     <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden my-2.5">
       <div className={`h-full ${color}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
     </div>
+  );
+}
+
+function PortalLogin({ student }) {
+  const [login, setLogin] = useState(null);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const url = `/students/${student._id}/login`;
+
+  useEffect(() => {
+    API.get(url)
+      .then((res) => setLogin(res.data))
+      .catch((err) => setError(err.response?.data?.message || "Couldn't load login"));
+  }, [url]);
+
+  const run = async (action) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setError(err.response?.data?.message || "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = () => {
+    if (login.exists && !window.confirm("Reset this student's password?")) return;
+    run(async () => {
+      const res = await API.post(url);
+      setPassword(res.data.password);
+      setLogin((l) => ({ ...l, exists: true, isActive: l.exists ? l.isActive : true }));
+    });
+  };
+
+  const toggle = () =>
+    run(async () => {
+      const res = await API.patch(url, { isActive: !login.isActive });
+      setLogin((l) => ({ ...l, isActive: res.data.isActive }));
+    });
+
+  return (
+    <Section title="Portal login">
+      {error && <p className="py-2 text-red-600">{error}</p>}
+      {login && (
+        <>
+          <Row k="Status">
+            {!login.exists ? "No login yet" : login.isActive ? "Active" : "Disabled"}
+          </Row>
+          {login.exists && <Row k="Last sign-in">{fmtDate(login.lastLoginAt)}</Row>}
+          {password && (
+            <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 my-2">
+              <p>Username: <b className="font-mono">{student.admissionNumber}</b></p>
+              <p>Password: <b className="font-mono">{password}</b></p>
+              <p className="text-[11px] text-slate-500 mt-1">Write it down now. It won't be shown again.</p>
+            </div>
+          )}
+          <div className="flex gap-2 py-2">
+            <button
+              onClick={save}
+              disabled={busy || student.status !== "active"}
+              className="flex-1 border border-slate-300 hover:bg-slate-50 disabled:opacity-50 font-semibold py-2 rounded-lg"
+            >
+              {login.exists ? "Reset password" : "Create login"}
+            </button>
+            {login.exists && (
+              <button
+                onClick={toggle}
+                disabled={busy}
+                className="flex-1 border border-slate-300 hover:bg-slate-50 disabled:opacity-50 font-semibold py-2 rounded-lg"
+              >
+                {login.isActive ? "Disable" : "Enable"}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -103,6 +183,8 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
               <Row k="Admitted">{fmtDate(s.admissionDate)}</Row>
               {s.displayRole && <Row k="Display role">{s.displayRole}</Row>}
             </Section>
+
+            <PortalLogin key={s._id} student={s} />
 
             <Section title="Guardians">
               {s.guardians?.length ? (
