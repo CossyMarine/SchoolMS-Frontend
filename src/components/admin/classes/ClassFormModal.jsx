@@ -1,7 +1,10 @@
-// src/components/admin/ClassFormModal.jsx
+// src/components/admin/classes/ClassFormModal.jsx
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+
+const input = "w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs";
+const label = "block text-[11px] font-bold text-gray-700 uppercase mb-1";
 
 export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved }) {
   const isEdit = !!classDoc;
@@ -9,6 +12,7 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
   const [level, setLevel] = useState(classDoc?.level || "primary");
   const [order, setOrder] = useState(classDoc?.order ?? 0);
   const [capacity, setCapacity] = useState(classDoc?.capacity ?? "");
+  const [room, setRoom] = useState(classDoc?.room || "");
   const [streams, setStreams] = useState(
     classDoc?.streams?.length ? classDoc.streams.map((s) => ({ name: s.name, capacity: s.capacity ?? "" })) : []
   );
@@ -17,11 +21,8 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
   const [saving, setSaving] = useState(false);
 
   const addStream = () => setStreams([...streams, { name: "", capacity: "" }]);
-  const updateStream = (i, field, value) => {
-    const next = [...streams];
-    next[i] = { ...next[i], [field]: value };
-    setStreams(next);
-  };
+  const updateStream = (i, field, value) =>
+    setStreams(streams.map((s, idx) => (idx === i ? { ...s, [field]: value } : s)));
   const removeStream = (i) => setStreams(streams.filter((_, idx) => idx !== i));
 
   const handleSubmit = async (e) => {
@@ -38,13 +39,15 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
         isGraduating,
         promotesTo: isGraduating ? null : (promotesTo || null),
       };
-      if (isEdit) {
-        await API.patch(`/classes/${classDoc._id}`, payload);
-        toast.success("Class updated");
-      } else {
-        await API.post("/classes", payload);
-        toast.success("Class created");
-      }
+      const res = isEdit
+        ? await API.patch(`/classes/${classDoc._id}`, payload)
+        : await API.post("/classes", payload);
+
+      // the class is saved at this point, so a room failure only warns
+      await API.patch(`/classes/${res.data.class._id}/room`, { room })
+        .catch(() => toast.warn("Class saved, but the room was not. Edit the class to retry."));
+
+      toast.success(isEdit ? "Class updated" : "Class created");
       onSaved();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to save class");
@@ -58,7 +61,7 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-black"><i className="fa-solid fa-xmark text-xl"></i></button>
+        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-black"><i className="fa-solid fa-xmark text-xl" /></button>
         <div className="mb-5">
           <h3 className="text-lg font-bold text-gray-900">{isEdit ? "Edit Class" : "Create Class"}</h3>
           <p className="text-xs text-gray-500">Configure grade, streams, capacity, and academic-year progression.</p>
@@ -67,43 +70,48 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Education Level</label>
-              <select value={level} onChange={(e) => setLevel(e.target.value)} className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs">
+              <label className={label}>Education Level</label>
+              <select value={level} onChange={(e) => setLevel(e.target.value)} className={input}>
                 <option value="primary">Primary School</option>
                 <option value="jss">Junior Secondary (JSS)</option>
                 <option value="secondary">Senior Secondary</option>
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Grade / Form Name</label>
-              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Grade 10" className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs" />
+              <label className={label}>Grade / Form Name</label>
+              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Grade 10" className={input} />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Sort Order</label>
-              <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs" />
+              <label className={label}>Sort Order</label>
+              <input type="number" value={order} onChange={(e) => setOrder(e.target.value)} className={input} />
             </div>
             {streams.length === 0 && (
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Class Capacity</label>
-                <input type="number" value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="e.g. 45" className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs" />
+                <label className={label}>Class Capacity</label>
+                <input type="number" value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="e.g. 45" className={input} />
               </div>
             )}
           </div>
 
           <div>
+            <label className={label}>Room / Location</label>
+            <input value={room} maxLength={80} onChange={(e) => setRoom(e.target.value)} placeholder="e.g. Block B, Room 12" className={input} />
+          </div>
+
+          <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-[11px] font-bold text-gray-700 uppercase">Streams (leave empty for no streaming)</label>
-              <button type="button" onClick={addStream} className="text-[10px] font-bold text-brand-orange hover:text-brand-orange-hover"><i className="fa-solid fa-plus mr-1"></i>Add Stream</button>
+              <label className={label}>Streams (leave empty for no streaming)</label>
+              <button type="button" onClick={addStream} className="text-[10px] font-bold text-brand-orange hover:text-brand-orange-hover"><i className="fa-solid fa-plus mr-1" />Add Stream</button>
             </div>
             <div className="space-y-2">
               {streams.map((s, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <input value={s.name} onChange={(e) => updateStream(i, "name", e.target.value)} placeholder="e.g. East" className="flex-1 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs" />
+                  <input value={s.name} onChange={(e) => updateStream(i, "name", e.target.value)} placeholder="e.g. East" className={`${input} flex-1`} />
                   <input type="number" value={s.capacity} onChange={(e) => updateStream(i, "capacity", e.target.value)} placeholder="Capacity" className="w-24 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs" />
-                  <button type="button" onClick={() => removeStream(i)} className="text-gray-400 hover:text-red-600"><i className="fa-solid fa-trash"></i></button>
+                  <button type="button" onClick={() => removeStream(i)} className="text-gray-400 hover:text-red-600"><i className="fa-solid fa-trash" /></button>
                 </div>
               ))}
               {streams.length === 0 && <p className="text-[11px] text-gray-400">No streams — this class is one group.</p>}
@@ -118,8 +126,8 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
 
             {!isGraduating && (
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Promotes To (next academic year)</label>
-                <select value={promotesTo} onChange={(e) => setPromotesTo(e.target.value)} className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs">
+                <label className={label}>Promotes To (next academic year)</label>
+                <select value={promotesTo} onChange={(e) => setPromotesTo(e.target.value)} className={input}>
                   <option value="">— Not mapped yet —</option>
                   {promotionOptions.map((c) => (
                     <option key={c._id} value={c._id}>{c.name} ({c.level})</option>
@@ -139,4 +147,4 @@ export default function ClassFormModal({ classDoc, allClasses, onClose, onSaved 
       </div>
     </div>
   );
-      }
+}
