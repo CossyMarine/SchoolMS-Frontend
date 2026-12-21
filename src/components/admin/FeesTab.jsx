@@ -16,6 +16,8 @@ import {
   SponsorStudentsModal, SponsorPayModal, RemindModal, ImportResultModal,
 } from "./fees/FeesModals";
 
+import { AssignSponsorModal } from "./fees/SponsorModal";
+
 const TABS = [
   ["students", "Students & Arrears"],
   ["setup", "Fee Setup"],
