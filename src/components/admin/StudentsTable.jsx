@@ -4,6 +4,8 @@ import { toast } from "react-toastify";
 import API from "../../api/axios";
 import StudentFormModal from "./student/StudentFormModal";
 import StudentProfileModal from "./student/StudentProfileModal";
+import StudentImportModal from "./student/StudentImportModal";
+import StudentExportModal from "./student/StudentExportModal";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
 
 const PAGE_SIZE = 10;
@@ -20,7 +22,6 @@ const STATUS_STYLES = {
 };
 
 const kes = (n) => `KES ${Math.round(n || 0).toLocaleString()}`;
-const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFees }) {
   const [students, setStudents] = useState([]);
@@ -39,6 +40,8 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
   const [formOpen, setFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [profileId, setProfileId] = useState(null);
 
   const requestRef = useRef(0);
@@ -124,35 +127,6 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
     [students, feeFilter]
   );
 
-  const exportToCSV = () => {
-    const header = "Admission No,Name,Class,Stream,Dorm,Gender,Guardian,Phone,Status,Fee billed,Fee paid,Balance\n";
-    const body = visible
-      .map((s) => {
-        const g = s.guardians?.find((x) => x.isPrimaryContact) || s.guardians?.[0];
-        return [
-          s.admissionNumber,
-          `${s.firstName} ${s.lastName}`,
-          s.class?.name,
-          s.stream,
-          s.dorm?.name,
-          s.gender,
-          g?.name,
-          g?.phone,
-          s.status,
-          s.fees?.billed,
-          s.fees?.paid,
-          s.fees?.balance,
-        ].map(csvCell).join(",");
-      })
-      .join("\n");
-    const url = window.URL.createObjectURL(new Blob([header + body], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "Students_List.csv";
-    a.click();
-    window.URL.revokeObjectURL(url);
-  };
-
   const showDorm = (schoolConfig?.admissionSettings?.dormMode || "none") !== "none";
   const colCount = showDorm ? 8 : 7;
 
@@ -187,10 +161,16 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
             <i className="fa-solid fa-print text-orange-500" />Print
           </button>
           <button
-            onClick={exportToCSV}
+            onClick={() => setImportOpen(true)}
             className="flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3 py-2 rounded-lg"
           >
-            <i className="fa-solid fa-file-csv text-orange-500" />Export CSV
+            <i className="fa-solid fa-file-import text-orange-500" />Import
+          </button>
+          <button
+            onClick={() => setExportOpen(true)}
+            className="flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold px-3 py-2 rounded-lg"
+          >
+            <i className="fa-solid fa-file-export text-orange-500" />Export
           </button>
           <button
             onClick={openAdd}
@@ -411,6 +391,24 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
           onClose={() => setProfileId(null)}
           onEdit={(student) => { setProfileId(null); openEdit(student); }}
           onOpenFees={() => { setProfileId(null); onOpenFees?.(profileId); }}
+        />
+      )}
+
+      {importOpen && (
+        <StudentImportModal classes={classes} onClose={() => setImportOpen(false)} onImported={refresh} />
+      )}
+
+      {exportOpen && (
+        <StudentExportModal
+          filters={{
+            search: search.trim(),
+            classId: classFilter !== "ALL" ? classFilter : "",
+            status: statusFilter,
+            fee: feeFilter !== "ALL" ? feeFilter : "",
+          }}
+          sample={visible.slice(0, 3)}
+          matching={feeFilter === "ALL" ? total : visible.length}
+          onClose={() => setExportOpen(false)}
         />
       )}
 
