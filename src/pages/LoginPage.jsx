@@ -5,6 +5,9 @@ import { toast } from "react-toastify";
 import API from "../api/axios";
 import { routeForUser } from "../utils/routeForUser";
 
+const inputClass =
+  "w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange";
+
 export default function LoginPage({ onAuthed }) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -33,38 +36,42 @@ export default function LoginPage({ onAuthed }) {
             E
           </div>
           <h3 className="text-xl font-bold text-gray-900">Unified Portal Access</h3>
-          <p className="text-xs text-gray-500">Log in with your admission/staff ID, email, or phone</p>
+          <p className="text-xs text-gray-500">
+            Students and parents: student's full name and admission number
+          </p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-              Email / Phone / Admission No.
+              Full name / Email / Phone / Staff ID
             </label>
             <input
               type="text"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="e.g. ADM-2026-089"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange"
+              placeholder="e.g. Amina Otieno"
+              className={inputClass}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Password</label>
+            <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+              Password / Admission No.
+            </label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-brand-orange focus:ring-1 focus:ring-brand-orange"
+              className={inputClass}
             />
           </div>
 
           <div className="text-right">
             <a href="/forgot-password" className="text-xs text-brand-orange hover:underline">
-              Forgot password?
+              Staff: forgot password?
             </a>
           </div>
 
