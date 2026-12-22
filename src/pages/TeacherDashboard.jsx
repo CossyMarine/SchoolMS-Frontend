@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
+import SubjectDashboard from "../components/teacher/SubjectDashboard";
+import ClassDashboard from "../components/teacher/ClassDashboard";
 import ResultEntry from "../components/teacher/ResultEntry";
 import AttendanceEntry from "../components/teacher/AttendanceEntry";
 import MyClass from "../components/teacher/MyClass";
@@ -20,6 +22,7 @@ const NAV = {
     NOTICES,
   ],
   class: [
+    { key: "overview", label: "Class Dashboard", icon: "fa-chart-pie" },
     { key: "students", label: "My Students", icon: "fa-user-graduate" },
     { key: "attendance", label: "Attendance", icon: "fa-calendar-check" },
     { key: "remarks", label: "Results & Remarks", icon: "fa-square-poll-vertical" },
@@ -45,7 +48,7 @@ export default function TeacherDashboard() {
 
   const switchMode = (next) => {
     setMode(next);
-    setTab(NAV[next][0].key);
+    setTab("overview");
   };
 
   const openMarks = (i) => {
@@ -83,22 +86,10 @@ export default function TeacherDashboard() {
       onLogout={logout}
       headerSlot={header}
     >
-      {tab === "overview" && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {assignments.map((a, i) => (
-            <button
-              key={i}
-              onClick={() => openMarks(i)}
-              className="text-left bg-white border border-slate-200 rounded-xl p-4 hover:border-orange-400"
-            >
-              <p className="font-bold text-sm">{a.class?.name} {a.stream}</p>
-              <p className="text-xs text-slate-500">{a.subject?.name}</p>
-              <p className="text-xs font-semibold text-orange-600 mt-3">Enter marks →</p>
-            </button>
-          ))}
-          {!assignments.length && <p className="text-sm text-slate-400">No assignments yet.</p>}
-        </div>
+      {tab === "overview" && mode === "subject" && (
+        <SubjectDashboard assignments={assignments} onOpenMarks={openMarks} />
       )}
+      {tab === "overview" && mode === "class" && <ClassDashboard />}
       {tab === "marks" && <ResultEntry assignments={assignments} initialIndex={picked} />}
       {tab === "timetable" && <Timetable url="/timetable/mine" forTeacher />}
       {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
