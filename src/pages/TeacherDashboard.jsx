@@ -2,31 +2,36 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
+import BottomNav from "../components/BottomNav";
 import SubjectDashboard from "../components/teacher/SubjectDashboard";
 import ClassDashboard from "../components/teacher/ClassDashboard";
+import ClassTrends from "../components/teacher/ClassTrends";
+import ClassRoster from "../components/teacher/ClassRoster";
+import TeacherTimetable from "../components/teacher/TeacherTimetable";
 import ResultEntry from "../components/teacher/ResultEntry";
 import AttendanceEntry from "../components/teacher/AttendanceEntry";
 import MyClass from "../components/teacher/MyClass";
 import FeeArrears from "../components/teacher/FeeArrears";
 import StaffNotices from "../components/StaffNotices";
 import NoticesPanel from "../components/portal/NoticesPanel";
-import Timetable from "../components/Timetable";
 
-const NOTICES = { key: "notices", label: "Notices", icon: "fa-bell" };
+const item = (key, label, short, icon) => ({ key, label, short, icon });
+const NOTICES = item("notices", "Notices", "Notices", "fa-bell");
 
 const NAV = {
   subject: [
-    { key: "overview", label: "Dashboard", icon: "fa-chart-pie" },
-    { key: "marks", label: "Marks Entry", icon: "fa-pen-to-square" },
-    { key: "timetable", label: "Timetable", icon: "fa-calendar-days" },
+    item("overview", "Dashboard", "Home", "fa-chart-pie"),
+    item("classes", "My Classes", "Classes", "fa-people-group"),
+    item("marks", "Marks Entry", "Marks", "fa-pen-to-square"),
+    item("timetable", "Timetable", "Timetable", "fa-calendar-days"),
     NOTICES,
   ],
   class: [
-    { key: "overview", label: "Class Dashboard", icon: "fa-chart-pie" },
-    { key: "students", label: "My Students", icon: "fa-user-graduate" },
-    { key: "attendance", label: "Attendance", icon: "fa-calendar-check" },
-    { key: "remarks", label: "Results & Remarks", icon: "fa-square-poll-vertical" },
-    { key: "fees", label: "Fee Arrears", icon: "fa-wallet" },
+    item("overview", "Class Dashboard", "Home", "fa-chart-pie"),
+    item("students", "My Students", "Students", "fa-user-graduate"),
+    item("attendance", "Attendance", "Register", "fa-calendar-check"),
+    item("remarks", "Results & Remarks", "Results", "fa-square-poll-vertical"),
+    item("fees", "Fee Arrears", "Fees", "fa-wallet"),
     NOTICES,
   ],
 };
@@ -51,9 +56,14 @@ export default function TeacherDashboard() {
     setTab("overview");
   };
 
-  const openMarks = (i) => {
+  const open = (nextTab, i) => {
     setPicked(i);
-    setTab("marks");
+    setTab(nextTab);
+  };
+
+  const openClass = (classId, subjectId) => {
+    const i = assignments.findIndex((a) => a.class?._id === classId && a.subject?._id === subjectId);
+    if (i >= 0) open("classes", i);
   };
 
   const header = (
@@ -86,21 +96,30 @@ export default function TeacherDashboard() {
       onLogout={logout}
       headerSlot={header}
     >
-      {tab === "overview" && mode === "subject" && (
-        <SubjectDashboard assignments={assignments} onOpenMarks={openMarks} />
-      )}
-      {tab === "overview" && mode === "class" && <ClassDashboard />}
-      {tab === "marks" && <ResultEntry assignments={assignments} initialIndex={picked} />}
-      {tab === "timetable" && <Timetable url="/timetable/mine" forTeacher />}
-      {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
-      {(tab === "students" || tab === "remarks") && <MyClass key={tab} view={tab} />}
-      {tab === "fees" && <FeeArrears />}
-      {tab === "notices" && (
-        <>
-          <StaffNotices />
-          <NoticesPanel />
-        </>
-      )}
+      <div className="space-y-6 pb-16 md:pb-0">
+        {tab === "overview" && mode === "subject" && (
+          <SubjectDashboard assignments={assignments} onOpenMarks={(i) => open("marks", i)} />
+        )}
+        {tab === "overview" && mode === "class" && (
+          <>
+            <ClassDashboard />
+            <ClassTrends />
+          </>
+        )}
+        {tab === "classes" && <ClassRoster assignments={assignments} initialIndex={picked} />}
+        {tab === "marks" && <ResultEntry assignments={assignments} initialIndex={picked} />}
+        {tab === "timetable" && <TeacherTimetable onOpenClass={openClass} />}
+        {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
+        {(tab === "students" || tab === "remarks") && <MyClass key={tab} view={tab} />}
+        {tab === "fees" && <FeeArrears />}
+        {tab === "notices" && (
+          <>
+            <StaffNotices />
+            <NoticesPanel />
+          </>
+        )}
+      </div>
+      <BottomNav items={NAV[mode]} activeTab={tab} onChange={setTab} />
     </DashboardShell>
   );
 }
