@@ -1,62 +1,80 @@
-// src/components/portal/FeeStatement.jsx
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
+import { Kpi } from "../teacher/Cards";
 
-export default function FeeStatement({ studentId, compact }) {
+const money = (n) => `KES ${(n || 0).toLocaleString()}`;
+
+export default function FeeStatement({ studentId }) {
   const [data, setData] = useState(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    API.get(`/fees/student/${studentId}`).then((res) => setData(res.data));
+    API.get(`/fees/student/${studentId}`)
+      .then((res) => setData(res.data))
+      .catch(() => setError(true));
   }, [studentId]);
 
-  if (!data) return <div className="bg-white rounded-xl border border-gray-200 p-5 text-sm text-gray-400">Loading fee statement…</div>;
+  if (error) return <p className="text-sm text-red-600">Couldn't load the fee statement.</p>;
+  if (!data) return <p className="text-sm text-slate-400">Loading…</p>;
 
-  const openInvoices = data.invoices.filter((i) => i.status === "open");
-  const totalBalance = openInvoices.reduce((s, i) => s + i.balance, 0);
+  const sum = (key) => data.invoices.reduce((t, i) => t + i[key], 0);
+  const billed = sum("totalExpected");
+  const paid = sum("totalPaid");
+  const balance = data.invoices.reduce((t, i) => t + Math.max(0, i.balance), 0);
+  const progress = billed ? Math.min(100, Math.round((paid / billed) * 100)) : 0;
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-      <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200">
-        <h3 className="font-bold text-gray-900">Fee Statement</h3>
-        <span className={`text-sm font-bold ${totalBalance > 0 ? "text-red-600" : "text-green-600"}`}>
-          {totalBalance > 0 ? `KES ${totalBalance.toLocaleString()} due` : "Fully Cleared"}
-        </span>
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-3">
+        <Kpi label="Total billed" value={money(billed)} />
+        <Kpi label="Paid to date" value={money(paid)} />
+        <Kpi label="Balance" value={balance > 0 ? money(balance) : "Cleared"} alert={balance > 0} />
       </div>
 
-      <div className="space-y-3 text-xs">
-        {(compact ? data.invoices.slice(0, 3) : data.invoices).map((inv) => (
-          <div key={inv._id} className="p-3 bg-gray-50 rounded-lg">
-            <div className="flex justify-between items-center mb-1">
-              <p className="font-semibold text-gray-900">{inv.academicYear} — {inv.term}</p>
-              <span className={`font-bold ${inv.balance > 0 ? "text-red-600" : "text-green-600"}`}>
-                {inv.balance > 0 ? `KES ${inv.balance.toLocaleString()}` : "Cleared"}
-              </span>
-            </div>
-            {!compact &&
-              inv.lineItems.map((li) => (
-                <div key={li._id} className="flex justify-between text-gray-500 pl-2">
-                  <span>{li.name}</span>
-                  <span>KES {li.amountExpected.toLocaleString()} (paid {li.amountPaid.toLocaleString()})</span>
-                </div>
-              ))}
-          </div>
-        ))}
-        {data.invoices.length === 0 && <p className="text-gray-400">No invoices yet.</p>}
-      </div>
-
-      {!compact && data.payments.length > 0 && (
-        <div className="mt-5 pt-4 border-t border-gray-200">
-          <p className="text-xs font-bold text-gray-700 uppercase mb-2">Payment History</p>
-          <div className="space-y-2">
-            {data.payments.map((p) => (
-              <div key={p._id} className="flex justify-between text-xs text-gray-600">
-                <span>{p.receiptNumber} — {p.method}</span>
-                <span className="font-semibold text-gray-900">KES {p.amount.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
+      <div>
+        <p className="text-xs text-slate-500 mb-1">{progress}% paid</p>
+        <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div className="h-full bg-orange-500" style={{ width: `${progress}%` }} />
         </div>
-      )}
+      </div>
+
+      {data.invoices.map((inv) => (
+        <div key={inv._id} className="bg-white border border-slate-200 rounded-xl p-4 text-xs">
+          <div className="flex justify-between font-bold mb-2">
+            <span>{inv.academicYear} · {inv.term}</span>
+            <span className={inv.balance > 0 ? "text-red-600" : "text-emerald-600"}>
+              {inv.balance > 0 ? money(inv.balance) : "Cleared"}
+            </span>
+          </div>
+          {inv.lineItems.map((li) => (
+            <div key={li._id} className="flex justify-between gap-3 text-slate-500 py-0.5">
+              <span>{li.name}</span>
+              <span>{money(li.amountExpected)} (paid {money(li.amountPaid)})</span>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+        <h3 className="font-bold text-sm px-4 py-3">Payments recorded</h3>
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-500 uppercase">
+            <tr>{["Date", "Receipt", "Method", "Reference", "Amount"].map((h) => <th key={h} className="px-4 py-2">{h}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.payments.map((p) => (
+              <tr key={p._id}>
+                <td className="px-4 py-2">{new Date(p.paymentDate).toLocaleDateString("en-GB")}</td>
+                <td className="px-4 py-2 font-mono">{p.receiptNumber}</td>
+                <td className="px-4 py-2 capitalize">{p.method}</td>
+                <td className="px-4 py-2">{p.reference || "—"}</td>
+                <td className="px-4 py-2 font-bold">{money(p.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!data.payments.length && <p className="px-4 py-3 text-xs text-slate-400">No payments yet.</p>}
+      </div>
     </div>
   );
 }
