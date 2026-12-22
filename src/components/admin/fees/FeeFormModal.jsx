@@ -4,6 +4,8 @@ import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import { btn, btnO, inp, lbl, kes, errMsg, Modal, Field } from "./shared";
 import { periodsOf } from "./FeeSetupModals";
+import AudiencePicker from "./AudiencePicker";
+import Select from "../../ui/Select";
 
 const COMPONENT_PRESETS = ["Tuition", "PE & Sports", "Meals", "Activity", "Library", "ICT / Computer", "Medical", "Maintenance", "Development", "Exams", "Boarding", "Transport"];
 const EXTRA_PRESETS = [
@@ -49,6 +51,7 @@ export default function FeeFormModal({ fee, category = "core", school, classes, 
     amount: fee?.amount ? String(fee.amount) : "",
     billTerm: fee?.billTerm || "",
     classIds: fee?.classIds || [],
+    audience: fee?.audience,
     useComp: !!fee?.components?.length,
     comps: (fee?.components || []).map((c) => ({ name: c.name, amount: String(c.amount) })),
     start: "next",
@@ -79,7 +82,7 @@ export default function FeeFormModal({ fee, category = "core", school, classes, 
       amount: f.frequency === "term" ? 0 : num(f.amount),
       billTerm: f.frequency === "year" ? f.billTerm : "",
       components: f.useComp ? f.comps.map((c) => ({ name: c.name, amount: num(c.amount) })) : [],
-      start: f.start, note: f.note,
+      start: f.start, note: f.note, audience: f.audience,
     };
     setSaving(true);
     try {
@@ -154,10 +157,10 @@ export default function FeeFormModal({ fee, category = "core", school, classes, 
             <Field label={f.frequency === "month" ? "Monthly amount (KES)" : "Amount (KES)"}><input type="number" min="0" value={f.amount} onChange={(e) => set({ amount: e.target.value })} className={inp} /></Field>
             {f.frequency === "year" && (
               <Field label="Billed in term">
-                <select value={f.billTerm} onChange={(e) => set({ billTerm: e.target.value })} className={inp}>
+                <Select value={f.billTerm} onChange={(e) => set({ billTerm: e.target.value })} className={inp}>
                   <option value="">First term of the year</option>
                   {terms.map((t) => <option key={t}>{t}</option>)}
-                </select>
+                </Select>
               </Field>
             )}
           </div>
@@ -219,19 +222,21 @@ export default function FeeFormModal({ fee, category = "core", school, classes, 
               <label className="flex items-start gap-2 mt-1"><input type="radio" checked={!f.isDefault} onChange={() => set({ isDefault: false })} className="mt-0.5" />
                 <span><b>This year only</b></span></label>
               {!f.isDefault && (
-                <select value={f.academicYear} onChange={(e) => set({ academicYear: e.target.value })} className={`${inp} mt-1`}>{years.map((y) => <option key={y}>{y}</option>)}</select>
+                <Select value={f.academicYear} onChange={(e) => set({ academicYear: e.target.value })} className={`${inp} mt-1`}>{years.map((y) => <option key={y}>{y}</option>)}</Select>
               )}
             </div>
             <Field label="Start billing from">
-              <select value={f.start} onChange={(e) => set({ start: e.target.value })} className={inp}>
+              <Select value={f.start} onChange={(e) => set({ start: e.target.value })} className={inp}>
                 <option value="next">Next term (recommended)</option>
                 {current && <option value="current">Current term — {current.term} {current.year} (bill now)</option>}
                 {past.map((p) => <option key={p.key} value={p.key}>{p.term} {p.year} — as arrears</option>)}
-              </select>
+              </Select>
               <p className="text-slate-400 mt-1 font-normal">“As arrears” adds it to students already billed that term, so it shows as brought-forward.</p>
             </Field>
           </div>
         )}
+        <AudiencePicker value={f.audience} classes={classes} onChange={(audience) => set({ audience })} />
+
         {edit && <Field label="Note for the history (optional)"><input value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. Board approved 2027 increase" className={inp} /></Field>}
 
         <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
