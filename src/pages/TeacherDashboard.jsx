@@ -1,4 +1,3 @@
-// src/pages/TeacherDashboard.jsx
 import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
@@ -6,27 +5,36 @@ import DashboardShell from "../components/DashboardShell";
 import ResultEntry from "../components/teacher/ResultEntry";
 import AttendanceEntry from "../components/teacher/AttendanceEntry";
 import MyClass from "../components/teacher/MyClass";
+import FeeArrears from "../components/teacher/FeeArrears";
 import StaffNotices from "../components/StaffNotices";
+import NoticesPanel from "../components/portal/NoticesPanel";
 import Timetable from "../components/Timetable";
 
-const NAV_ITEMS = [
-  { key: "overview", label: "My Classes", icon: "fa-chalkboard-user" },
-  { key: "results", label: "Enter Results", icon: "fa-square-poll-vertical" },
-  { key: "attendance", label: "Attendance", icon: "fa-user-check" },
-  { key: "timetable", label: "Timetable", icon: "fa-calendar-days" },
-  { key: "notices", label: "Notices", icon: "fa-bullhorn" },
-];
+const NOTICES = { key: "notices", label: "Notices", icon: "fa-bell" };
 
-const CLASS_TEACHER_ITEMS = [
-  { key: "students", label: "My Students", icon: "fa-user-graduate" },
-  { key: "remarks", label: "Results & Remarks", icon: "fa-comment-dots" },
-];
+const NAV = {
+  subject: [
+    { key: "overview", label: "Dashboard", icon: "fa-chart-pie" },
+    { key: "marks", label: "Marks Entry", icon: "fa-pen-to-square" },
+    { key: "timetable", label: "Timetable", icon: "fa-calendar-days" },
+    NOTICES,
+  ],
+  class: [
+    { key: "students", label: "My Students", icon: "fa-user-graduate" },
+    { key: "attendance", label: "Attendance", icon: "fa-calendar-check" },
+    { key: "remarks", label: "Results & Remarks", icon: "fa-square-poll-vertical" },
+    { key: "fees", label: "Fee Arrears", icon: "fa-wallet" },
+    NOTICES,
+  ],
+};
 
 export default function TeacherDashboard() {
   const { user, logout } = useAuth();
+  const [mode, setMode] = useState("subject");
   const [tab, setTab] = useState("overview");
   const [assignments, setAssignments] = useState([]);
   const [classTeacherOf, setClassTeacherOf] = useState(null);
+  const [picked, setPicked] = useState(0);
 
   useEffect(() => {
     API.get("/exams/my-assignments").then((res) => {
@@ -35,58 +43,73 @@ export default function TeacherDashboard() {
     });
   }, []);
 
+  const switchMode = (next) => {
+    setMode(next);
+    setTab(NAV[next][0].key);
+  };
+
+  const openMarks = (i) => {
+    setPicked(i);
+    setTab("marks");
+  };
+
+  const header = (
+    <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
+      <h1 className="font-bold text-sm truncate">{NAV[mode].find((n) => n.key === tab)?.label}</h1>
+      {classTeacherOf?.class && (
+        <div className="flex bg-slate-100 rounded-lg p-1 text-xs font-semibold">
+          {["subject", "class"].map((m) => (
+            <button
+              key={m}
+              onClick={() => switchMode(m)}
+              className={`px-3 py-1.5 rounded-md capitalize ${mode === m ? "bg-white text-orange-600 shadow-sm" : "text-slate-500"}`}
+            >
+              {m}<span className="hidden sm:inline"> teacher</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <DashboardShell
       brandLabel="Teacher Portal"
-      navItems={classTeacherOf?.class ? [...NAV_ITEMS, ...CLASS_TEACHER_ITEMS] : NAV_ITEMS}
+      navItems={NAV[mode]}
       activeTab={tab}
       onTabChange={setTab}
       userName={user?.fullName}
-      userSubtitle="Teacher"
+      userSubtitle={mode === "class" ? "Class Teacher" : "Subject Teacher"}
       onLogout={logout}
+      headerSlot={header}
     >
       {tab === "overview" && (
-        <div className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">My Teaching Assignments</h2>
-            {classTeacherOf?.class && (
-              <p className="text-sm text-brand-orange font-medium mt-1">
-                Class Teacher — {classTeacherOf.class.name} {classTeacherOf.stream}
-              </p>
-            )}
-          </div>
-
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-            <table className="w-full text-left text-sm text-gray-600">
-              <thead className="bg-gray-50 text-xs text-gray-500 uppercase font-semibold border-b border-gray-200">
-                <tr>
-                  <th className="px-5 py-3">Subject</th>
-                  <th className="px-5 py-3">Class</th>
-                  <th className="px-5 py-3">Stream</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {assignments.map((a, i) => (
-                  <tr key={i} className="hover:bg-gray-50">
-                    <td className="px-5 py-3 font-semibold text-gray-900">{a.subject?.name}</td>
-                    <td className="px-5 py-3">{a.class?.name}</td>
-                    <td className="px-5 py-3">{a.stream || "All streams"}</td>
-                  </tr>
-                ))}
-                {assignments.length === 0 && (
-                  <tr><td colSpan={3} className="px-5 py-6 text-center text-gray-400">No assignments yet</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {assignments.map((a, i) => (
+            <button
+              key={i}
+              onClick={() => openMarks(i)}
+              className="text-left bg-white border border-slate-200 rounded-xl p-4 hover:border-orange-400"
+            >
+              <p className="font-bold text-sm">{a.class?.name} {a.stream}</p>
+              <p className="text-xs text-slate-500">{a.subject?.name}</p>
+              <p className="text-xs font-semibold text-orange-600 mt-3">Enter marks →</p>
+            </button>
+          ))}
+          {!assignments.length && <p className="text-sm text-slate-400">No assignments yet.</p>}
         </div>
       )}
-
-      {tab === "results" && <ResultEntry assignments={assignments} />}
-      {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
+      {tab === "marks" && <ResultEntry assignments={assignments} initialIndex={picked} />}
       {tab === "timetable" && <Timetable url="/timetable/mine" forTeacher />}
-      {tab === "notices" && <StaffNotices />}
+      {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
       {(tab === "students" || tab === "remarks") && <MyClass key={tab} view={tab} />}
+      {tab === "fees" && <FeeArrears />}
+      {tab === "notices" && (
+        <>
+          <StaffNotices />
+          <NoticesPanel />
+        </>
+      )}
     </DashboardShell>
   );
 }
