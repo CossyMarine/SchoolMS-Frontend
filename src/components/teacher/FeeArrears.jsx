@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
+import { downloadCSV } from "../../utils/csv";
+
+const input = "border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white";
 
 export default function FeeArrears() {
   const [students, setStudents] = useState(null);
@@ -21,18 +24,21 @@ export default function FeeArrears() {
   const rows = students
     .filter((s) => filter === "all" || (filter === "owing" ? s.balance > 0 : s.balance <= 0))
     .sort((a, b) => b.balance - a.balance);
+  const exportRows = () =>
+    downloadCSV("fee-arrears.csv", [["Adm", "Student", "Balance"], ...rows.map((s) => [s.admissionNumber, s.name, s.balance])]);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-bold">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-bold flex-1">
           {students.filter((s) => s.balance > 0).length} owing · KES {owed.toLocaleString()}
         </p>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+        <select value={filter} onChange={(e) => setFilter(e.target.value)} className={input}>
           <option value="all">All students</option>
           <option value="owing">Owing only</option>
           <option value="clear">Cleared</option>
         </select>
+        <button onClick={exportRows} className={`${input} font-semibold`}>Export CSV</button>
       </div>
       <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
         {rows.map((s) => (
