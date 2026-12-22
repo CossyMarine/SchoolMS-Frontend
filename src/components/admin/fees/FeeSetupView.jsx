@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import { card, btn, btnO, inp, kes, errMsg, Badge } from "./shared";
 import FeeFormModal from "./FeeFormModal";
+import ReasonDialog from "./ReasonDialog";
 import { BillingModal, FeeStudentsModal, FeeHistoryModal, periodsOf } from "./FeeSetupModals";
 import { exportFees, feeTemplate, parseFeeFile, overridesTemplate, parseOverridesFile } from "./feeExcel";
 
@@ -47,20 +48,22 @@ export default function FeeSetupView({ school, classes, canEdit, open, onChanged
     return true;
   });
 
-  const toggleStatus = async (f) => {
-    let reason = "";
-    if (f.status === "active") {
-      reason = (window.prompt(`Disable "${f.name}"? Existing invoices stay as they are; it just stops being billed.\n\nReason:`) || "").trim();
-      if (reason.length < 4) return;
-    }
+  const [ask, setAsk] = useState(null); // { type: "disable" | "delete", fee }
+
+  const run = async (request, done) => {
     try {
-      await API.patch(`/fees/structures/${f.id}/status`, { status: f.status === "active" ? "disabled" : "active", reason });
-      toast.success(f.status === "active" ? "Fee disabled" : "Fee enabled");
+      await request();
+      toast.success(done);
       changed();
+      return true;
     } catch (e) {
       toast.error(errMsg(e, "Failed"));
+      return false;
     }
   };
+  const setStatus = (f, status, reason = "") =>
+    run(() => API.patch(`/fees/structures/${f.id}/status`, { status, reason }), status === "active" ? "Fee enabled" : "Fee disabled");
+  const toggleStatus = (f) => (f.status === "active" ? setAsk({ type: "disable", fee: f }) : setStatus(f, "active"));
 
   const doImport = (parse, url) => async (e) => {
     const file = e.target.files?.[0];
@@ -87,7 +90,7 @@ export default function FeeSetupView({ school, classes, canEdit, open, onChanged
         <div className="grid lg:grid-cols-2 gap-3">
           {items.map((f) => (
             <FeeCard key={f.id} f={f} canEdit={canEdit}
-              onEdit={() => setModal({ type: "form", fee: f })} onToggle={() => toggleStatus(f)}
+              onEdit={() => setModal({ type: "form", fee: f })} onToggle={() => toggleStatus(f)} onDelete={() => setAsk({ type: "delete", fee: f })}
               onStudents={() => setModal({ type: "students", fee: f })} onHistory={() => setModal({ type: "history", fee: f })} />
           ))}
         </div>
@@ -146,11 +149,24 @@ export default function FeeSetupView({ school, classes, canEdit, open, onChanged
       {modal?.type === "billing" && <BillingModal school={school} onClose={close} onDone={changed} />}
       {modal?.type === "students" && <FeeStudentsModal fee={modal.fee} onClose={close} onChanged={changed} />}
       {modal?.type === "history" && <FeeHistoryModal fee={modal.fee} onClose={close} />}
+      {ask && (
+        <ReasonDialog
+          title={`${ask.type === "delete" ? "Delete" : "Disable"} “${ask.fee.name}”?`}
+          message={ask.type === "delete"
+            ? `The fee leaves this list and is never billed again. Past invoices and payments stay, including ${kes(ask.fee.billed - ask.fee.collected)} still unpaid. This cannot be undone here.`
+            : "It stops being billed. Invoices already issued stay as they are."}
+          confirmLabel={ask.type === "delete" ? "Delete fee" : "Disable fee"}
+          onConfirm={(reason) => ask.type === "delete"
+            ? run(() => API.delete(`/fees/structures/${ask.fee.id}`, { data: { reason } }), "Fee deleted")
+            : setStatus(ask.fee, "disabled", reason)}
+          onClose={() => setAsk(null)}
+        />
+      )}
     </div>
   );
 }
 
-function FeeCard({ f, canEdit, onEdit, onToggle, onStudents, onHistory }) {
+function FeeCard({ f, canEdit, onEdit, onToggle, onDelete, onStudents, onHistory }) {
   const off = f.status === "disabled";
   const rate = f.billed ? Math.round((f.collected / f.billed) * 100) : 0;
   return (
@@ -198,6 +214,7 @@ function FeeCard({ f, canEdit, onEdit, onToggle, onStudents, onHistory }) {
           <button onClick={onHistory} className="text-slate-500 hover:underline">History</button>
           {canEdit && <button onClick={onEdit} className="text-orange-600 hover:underline">Edit</button>}
           {canEdit && <button onClick={onToggle} className={off ? "text-emerald-600 hover:underline" : "text-slate-400 hover:text-red-600"}>{off ? "Enable" : "Disable"}</button>}
+          {canEdit && <button onClick={onDelete} className="text-red-600 hover:underline">Delete</button>}
         </span>
       </div>
     </div>
