@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+import API from "../../api/axios";
+import { PERIODS } from "../../utils/timetable";
+import { Kpi, Panel } from "../teacher/Cards";
+import StudentInsights from "./StudentInsights";
+
+export default function StudentOverview({ studentId }) {
+  const [data, setData] = useState({});
+
+  useEffect(() => {
+    let alive = true;
+    const load = (key, url, pick) =>
+      API.get(url)
+        .then((res) => alive && setData((d) => ({ ...d, [key]: pick(res.data) })))
+        .catch(() => {});
+    load("attendance", `/attendance/student/${studentId}/summary`, (r) => r);
+    load("invoices", `/fees/student/${studentId}`, (r) => r.invoices);
+    load("trend", `/students/${studentId}/insights`, (r) => r.trend);
+    load("slots", `/timetable/student/${studentId}`, (r) => r.slots);
+    load("notices", "/messages/notifications", (r) => r.notifications.slice(0, 3));
+    return () => { alive = false; };
+  }, [studentId]);
+
+  const { attendance, invoices, trend = [], slots = [], notices = [] } = data;
+  const balance = invoices?.reduce((t, i) => t + Math.max(0, i.balance), 0);
+  const latest = trend.at(-1);
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date().getDay()];
+  const today = slots.filter((s) => s.day === day).sort((a, b) => a.period - b.period);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <Kpi
+          label="Attendance"
+          value={attendance?.totalDays ? `${attendance.percentage}%` : "—"}
+          alert={attendance?.totalDays > 0 && attendance.percentage < 85}
+        />
+        <Kpi
+          label="Fee balance"
+          value={balance === undefined ? "—" : balance > 0 ? `KES ${balance.toLocaleString()}` : "Cleared"}
+          alert={balance > 0}
+        />
+        <Kpi label="Average (latest exam)" value={latest ? `${Math.round(latest.student * 10) / 10}%` : "—"} />
+      </div>
+
+      <StudentInsights studentId={studentId} />
+
+      <div className="grid md:grid-cols-2 gap-4">
+        <Panel title="Today's timetable" empty="No lessons today.">
+          {today.map((s) => (
+            <p key={s._id}>
+              <b>{PERIODS[s.period - 1]}</b> {s.subject?.name} · {s.teacher?.user?.fullName}
+            </p>
+          ))}
+        </Panel>
+        <Panel title="Latest notices" empty="No notices yet.">
+          {notices.map((n) => <p key={n._id}><b>{n.title}</b><br />{n.body}</p>)}
+        </Panel>
+      </div>
+    </div>
+  );
+}
