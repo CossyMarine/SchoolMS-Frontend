@@ -1,4 +1,3 @@
-// src/pages/AdminDashboard.jsx
 import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
@@ -12,6 +11,7 @@ import ClassesTab from "../components/admin/ClassesTab";
 import SubjectsTab from "../components/admin/SubjectsTab";
 import MessagesTab from "../components/admin/MessagesTab";
 import AnnouncementsTab from "../components/admin/AnnouncementsTab";
+import EventsTab from "../components/admin/EventsTab";
 import TimetableEditor from "../components/admin/TimetableEditor";
 import StaffNotices from "../components/StaffNotices";
 import SettingsTab from "../components/admin/SettingsTab";
@@ -31,6 +31,7 @@ const NAV_ITEMS = [
   { key: "messages", label: "Messages", icon: "fa-paper-plane" },
   { key: "notices", label: "Staff Notices", icon: "fa-clipboard" },
   { key: "announcements", label: "Announcements", icon: "fa-bullhorn" },
+  { key: "events", label: "Events", icon: "fa-calendar-check" },
   { key: "results", label: "Exam Results", icon: "fa-square-poll-vertical" },
   { key: "reports", label: "Report Cards", icon: "fa-file-lines" },
   { key: "library", label: "Library", icon: "fa-book-bookmark" },
@@ -83,6 +84,7 @@ export default function AdminDashboard() {
       {tab === "messages" && <MessagesTab />}
       {tab === "notices" && <StaffNotices />}
       {tab === "announcements" && <AnnouncementsTab />}
+      {tab === "events" && <EventsTab />}
       {tab === "results" && <ExamsTab />}
       {tab === "reports" && <ReportCardsTab />}
       {tab === "library" && (
