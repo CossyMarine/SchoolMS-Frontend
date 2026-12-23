@@ -4,6 +4,7 @@ import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
 import ExamSetup from "./ExamSetup";
 import ExamPapers from "./ExamPapers";
+import PaperAnalysis from "./PaperAnalysis";
 
 const VIEWS = [
   ["exams", "Exams", ExamsList],
@@ -11,6 +12,7 @@ const VIEWS = [
   ["papers", "Exam papers", ExamPapers],
   ["marks", "Marks entry", MarksEntry],
   ["board", "Broadsheet", Broadsheet],
+  ["analysis", "Paper analysis", PaperAnalysis],
 ];
 
 export default function ExamsTab() {
