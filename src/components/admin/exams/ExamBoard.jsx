@@ -3,11 +3,11 @@ import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import ExamFormModal from "./ExamFormModal";
 import ExamResultsModal from "./ExamResultsModal";
-import { Chip, Card } from "./examKit";
+import ExamTimetableEditor from "./ExamTimetableEditor";
+import { Chip, Card, Confirm, niceDate } from "./examKit";
 
 const fail = (err) => toast.error(err.response?.data?.message || "Something went wrong");
 const TONE = { draft: "bg-slate-100 text-slate-600", open: "bg-orange-100 text-orange-700", approved: "bg-emerald-100 text-emerald-700" };
-const niceDate = (d) => new Date(`${d}T00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const Badge = ({ status }) => <span className={`text-[11px] font-bold uppercase px-2 py-1 rounded-full ${TONE[status]}`}>{status}</span>;
 const Bar = ({ value }) => (
   <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -27,19 +27,25 @@ function countdown(schedule = []) {
 
 function ExamPage({ exam, onBack, reload, classes, school }) {
   const [progress, setProgress] = useState([]);
-  const [schedule, setSchedule] = useState([]);
+  const [detail, setDetail] = useState(null);
+  const [schedule, setSchedule] = useState(null);
   const [tab, setTab] = useState("progress");
   const [editing, setEditing] = useState(false);
+  const [timing, setTiming] = useState(false);
   const [viewing, setViewing] = useState(false);
+  const [question, setQuestion] = useState(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    API.get(`/exams/${exam._id}/overview`).then((r) => setProgress(r.data.progress)).catch(fail);
+    API.get(`/exams/${exam._id}/overview`).then((r) => { setProgress(r.data.progress); setDetail(r.data.exam); }).catch(fail);
     API.get(`/exams/${exam._id}/schedule`).then((r) => setSchedule(r.data.schedule)).catch(fail);
   }, [exam]);
 
-  const act = async (question, request, after = reload) => {
-    if (!window.confirm(question)) return false;
+  const ask = (message) => new Promise((resolve) => setQuestion({ message, resolve }));
+  const answer = (yes) => { question.resolve(yes); setQuestion(null); };
+
+  const act = async (message, request, after = reload) => {
+    if (!(await ask(message))) return false;
     setBusy(true);
     try {
       await request();
@@ -61,12 +67,13 @@ function ExamPage({ exam, onBack, reload, classes, school }) {
   const complete = progress.reduce((t, p) => t + Math.min(p.complete, p.expected), 0);
   const percent = expected ? Math.round((complete / expected) * 100) : 0;
   const missing = progress.filter((p) => p.complete < p.expected);
-  const days = [...new Set(schedule.map((s) => s.date))];
+  const sittings = schedule || [];
+  const days = [...new Set(sittings.map((s) => s.date))];
   const stats = [
     ["Marks entered", `${percent}%`],
     ["Subjects to finish", missing.length],
     ["Incomplete results", progress.reduce((t, p) => t + p.incomplete, 0)],
-    ["Timetable", countdown(schedule)],
+    ["Timetable", countdown(sittings)],
   ];
 
   return (
@@ -101,7 +108,7 @@ function ExamPage({ exam, onBack, reload, classes, school }) {
 
       <div className="flex flex-wrap gap-2">
         {[["progress", "Progress"], ["missing", `Missing marks (${missing.length})`], ["timetable", "Timetable"]].map(([key, label]) => (
-          <Chip key={key} on={tab === key} onClick={() => setTab(key)}>{label}</Chip>
+          <Chip key={key} on={tab === key} onClick={() => { setTab(key); setTiming(false); }}>{label}</Chip>
         ))}
       </div>
 
@@ -129,12 +136,22 @@ function ExamPage({ exam, onBack, reload, classes, school }) {
         </div>
       )}
 
-      {tab === "timetable" && (
+      {tab === "timetable" && timing && (
+        <ExamTimetableEditor
+          exam={detail}
+          schedule={sittings}
+          onClose={() => setTiming(false)}
+          onSaved={() => { setTiming(false); reload(); }}
+        />
+      )}
+
+      {tab === "timetable" && !timing && (
         <div className="space-y-3">
+          {exam.status !== "approved" && detail && schedule && <Chip on onClick={() => setTiming(true)}>Edit timetable</Chip>}
           {!days.length && <p className="text-sm text-slate-400">No sittings scheduled.</p>}
           {days.map((d) => (
             <Card key={d} title={niceDate(d)}>
-              {schedule.filter((s) => s.date === d).map((s) => (
+              {sittings.filter((s) => s.date === d).map((s) => (
                 <div key={s._id} className="flex gap-4 text-xs border-t border-slate-100 pt-3">
                   <p className="font-bold w-14">{s.start}</p>
                   <div>
@@ -154,6 +171,7 @@ function ExamPage({ exam, onBack, reload, classes, school }) {
       {viewing && (
         <ExamResultsModal examId={exam._id} onClose={() => setViewing(false)} onApprove={async () => { if (await approve()) setViewing(false); }} />
       )}
+      {question && <Confirm message={question.message} onAnswer={answer} />}
     </div>
   );
 }
