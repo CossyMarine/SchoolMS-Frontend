@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import { Chip, Card } from "./examKit";
 
-const input = "border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white";
+const r1 = (v) => Math.round(v * 10) / 10;
 
 export default function PaperAnalysis() {
   const [exams, setExams] = useState([]);
@@ -12,7 +14,9 @@ export default function PaperAnalysis() {
   const setup = exam?.paperSetups.find((s) => `${s.class}:${s.subject}` === key);
 
   useEffect(() => {
-    API.get("/exams").then((r) => setExams(r.data.exams.filter((e) => e.paperSetups?.length))).catch(() => {});
+    API.get("/exams")
+      .then((r) => setExams(r.data.exams.filter((e) => e.paperSetups?.length)))
+      .catch(() => toast.error("Failed to load exams"));
   }, []);
 
   useEffect(() => {
@@ -21,46 +25,59 @@ export default function PaperAnalysis() {
     let alive = true;
     API.get(`/exams/${examId}/class/${setup.class}`)
       .then((r) => alive && setResults(r.data.results.filter((x) => x.subject?._id === setup.subject)))
-      .catch(() => {});
+      .catch(() => toast.error("Failed to load results"));
     return () => { alive = false; };
   }, [examId, key]);
 
-  const rows = (setup?.papers || []).map((p) => {
-    const marks = results.map((r) => r.paperScores?.find((s) => s.paperId === p._id)).filter(Boolean);
-    const pct = marks.filter((m) => m.state === "entered").map((m) => (m.score / p.maxScore) * 100);
-    const fix = (v) => (pct.length ? `${Math.round(v * 10) / 10}%` : "—");
-    return [
-      p.name,
-      pct.length,
-      fix(pct.reduce((a, b) => a + b, 0) / pct.length),
-      fix(Math.max(...pct)),
-      fix(Math.min(...pct)),
-      marks.filter((m) => m.state === "absent").length,
-    ];
-  });
-
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <select className={input} value={examId} onChange={(e) => { setExamId(e.target.value); setKey(""); }}>
-          <option value="">Choose exam…</option>
-          {exams.map((e) => <option key={e._id} value={e._id}>{e.name} · {e.term}</option>)}
-        </select>
-        <select className={input} value={key} onChange={(e) => setKey(e.target.value)}>
-          <option value="">Class and subject…</option>
-          {exam?.paperSetups.map((s) => <option key={`${s.class}:${s.subject}`} value={`${s.class}:${s.subject}`}>{s.className} · {s.subjectName}</option>)}
-        </select>
-      </div>
+    <div className="space-y-3">
+      <Card title="1. Exam">
+        <div className="flex flex-wrap gap-2">
+          {exams.map((e) => <Chip key={e._id} on={e._id === examId} onClick={() => { setExamId(e._id); setKey(""); }}>{e.name} · {e.term}</Chip>)}
+          {!exams.length && <p className="text-xs text-slate-400">No exams with papers yet.</p>}
+        </div>
+      </Card>
+
+      {exam && (
+        <Card title="2. Class and subject">
+          <div className="flex flex-wrap gap-2">
+            {exam.paperSetups.map((s) => {
+              const k = `${s.class}:${s.subject}`;
+              return <Chip key={k} on={k === key} onClick={() => setKey(k)}>{s.className} · {s.subjectName}</Chip>;
+            })}
+          </div>
+        </Card>
+      )}
+
       {setup && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase">
-              <tr>{["Paper", "Sat", "Mean", "Highest", "Lowest", "Absent"].map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className="px-4 py-2">{v}</td>)}</tr>)}
-            </tbody>
-          </table>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {setup.papers.map((p) => {
+            const marks = results.map((r) => r.paperScores?.find((s) => s.paperId === p._id)).filter(Boolean);
+            const pct = marks.filter((m) => m.state === "entered").map((m) => (m.score / p.maxScore) * 100);
+            const mean = pct.length ? r1(pct.reduce((a, b) => a + b, 0) / pct.length) : null;
+            return (
+              <div key={p._id} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <div className="flex justify-between">
+                  <b className="text-sm">{p.name}</b>
+                  <span className="text-xs text-slate-400">out of {p.maxScore}</span>
+                </div>
+                <p className="text-3xl font-bold text-orange-600">{mean === null ? "—" : `${mean}%`}<span className="text-xs text-slate-400 ml-1">mean</span></p>
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-orange-500" style={{ width: `${mean || 0}%` }} />
+                </div>
+                <dl className="grid grid-cols-4 text-center text-xs">
+                  {[
+                    ["Sat", pct.length],
+                    ["High", pct.length ? `${r1(Math.max(...pct))}%` : "—"],
+                    ["Low", pct.length ? `${r1(Math.min(...pct))}%` : "—"],
+                    ["Absent", marks.filter((m) => m.state === "absent").length],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt className="text-slate-400">{label}</dt><dd className="font-bold">{value}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
