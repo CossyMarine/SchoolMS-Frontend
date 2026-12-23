@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import API from "../../api/axios";
-import { PERIODS } from "../../utils/timetable";
+import { usePeriods } from "../../utils/timetable";
 import { Kpi, Panel, Chart } from "./Cards";
 
 const mean = (list) => (list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : null);
@@ -34,6 +34,7 @@ async function classStats(a, index) {
 }
 
 export default function SubjectDashboard({ assignments, onOpenMarks }) {
+  const [periods] = usePeriods();
   const [stats, setStats] = useState(null);
   const [slots, setSlots] = useState([]);
   const [notices, setNotices] = useState([]);
@@ -95,7 +96,7 @@ export default function SubjectDashboard({ assignments, onOpenMarks }) {
         <Panel title="Today's lessons" empty="No lessons today.">
           {today.map((s) => (
             <p key={s._id}>
-              <b>{PERIODS[s.period - 1]}</b> {s.subject?.name} · {s.class?.name} {s.stream}
+              <b>{periods[s.period - 1]}</b> {s.subject?.name} · {s.class?.name} {s.stream}
             </p>
           ))}
         </Panel>
