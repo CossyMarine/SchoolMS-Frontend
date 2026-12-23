@@ -1,5 +1,8 @@
 import { useState } from "react";
 
+export const niceDate = (d) =>
+  new Date(`${d}T00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
 export function Chip({ on, children, ...props }) {
   return (
     <button
@@ -22,6 +25,18 @@ export const Card = ({ title, hint, children }) => (
     </div>
     {children}
   </section>
+);
+
+export const Confirm = ({ message, onAnswer }) => (
+  <div className="fixed inset-0 z-[70] bg-slate-900/50 flex items-end sm:items-center justify-center p-3">
+    <div className="bg-white w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-xl">
+      <p className="text-sm font-semibold text-slate-800">{message}</p>
+      <div className="flex justify-end gap-2">
+        <Chip onClick={() => onAnswer(false)}>Cancel</Chip>
+        <Chip on onClick={() => onAnswer(true)}>Confirm</Chip>
+      </div>
+    </div>
+  </div>
 );
 
 export function TeacherPick({ teachers, value, onChange }) {
