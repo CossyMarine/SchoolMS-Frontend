@@ -3,10 +3,12 @@ import ExamsList from "./ExamsList";
 import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
 import ExamSetup from "./ExamSetup";
+import ExamPapers from "./ExamPapers";
 
 const VIEWS = [
   ["exams", "Exams", ExamsList],
   ["setup", "Exam setup", ExamSetup],
+  ["papers", "Exam papers", ExamPapers],
   ["marks", "Marks entry", MarksEntry],
   ["board", "Broadsheet", Broadsheet],
 ];
@@ -23,7 +25,7 @@ export default function ExamsTab() {
             key={key}
             onClick={() => setView(key)}
             className={`text-xs font-semibold px-3 py-2 rounded-lg border ${
-              view === key ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-slate-300 hover:bg-slate-50"
+              view === key ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-slate-300"
             }`}
           >
             {label}
