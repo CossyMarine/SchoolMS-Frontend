@@ -1,6 +1,6 @@
-// src/components/admin/ExamResultsModal.jsx
 import { useEffect, useState } from "react";
 import API from "../../../api/axios";
+import { Chip } from "./examKit";
 
 const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const barColor = (v) => (v >= 70 ? "bg-emerald-500" : v >= 50 ? "bg-orange-400" : "bg-red-500");
@@ -32,179 +32,100 @@ export default function ExamResultsModal({ examId, onClose, onApprove }) {
   const exam = data?.exam;
   const cls = data?.classes.find((c) => c.id === classId);
   const approved = exam?.status === "approved";
+  const unranked = cls?.students.filter((s) => !s.rank).length || 0;
 
   const exportCsv = () => {
-    const header = "Rank,Admission No,Name,Subjects,Mean %,Grade\n";
-    const body = cls.students
-      .map((s) => [s.rank, s.admissionNumber, s.name, s.subjects, s.mean, s.grade].map(csvCell).join(","))
-      .join("\n");
-    const url = window.URL.createObjectURL(new Blob([header + body], { type: "text/csv" }));
+    const rows = [
+      ["Rank", "Admission No", "Name", "Subjects", "Mean %", "Grade", "Points"],
+      ...cls.students.map((s) => [s.rank, s.admissionNumber, s.name, s.subjects, s.mean, s.grade, s.points]),
+    ];
+    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${exam.name} - ${cls.name}.csv`.replace(/[\\/:*?"<>|]/g, "-");
     a.click();
-    window.URL.revokeObjectURL(url);
+    URL.revokeObjectURL(url);
   };
 
-  const handleApprove = async () => {
+  const approve = async () => {
     setApproving(true);
     await onApprove(exam);
     setApproving(false);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-white rounded-2xl w-full max-w-2xl p-6 border border-slate-200 shadow-xl max-h-[92vh] overflow-y-auto relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-slate-700">
-          <i className="fa-solid fa-xmark text-xl" />
-        </button>
+    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>
+      <div className="bg-white w-full max-w-2xl rounded-t-2xl sm:rounded-2xl p-5 max-h-[92vh] overflow-y-auto space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-bold">{exam?.name || "Results"}</h3>
+            {exam && <p className="text-xs text-slate-500">{exam.academicYear} · {exam.term}</p>}
+          </div>
+          <button onClick={onClose} aria-label="Close" className="text-slate-400"><i className="fa-solid fa-xmark text-xl" /></button>
+        </div>
 
-        {error ? (
-          <p className="text-sm text-red-600 py-8 text-center">{error}</p>
-        ) : !data ? (
-          <p className="text-sm text-slate-400 py-10 text-center">Loading…</p>
-        ) : (
+        {error && <p className="text-sm text-red-600 text-center">{error}</p>}
+        {!data && !error && <p className="text-sm text-slate-400 text-center py-8">Loading…</p>}
+
+        {data && (
+          <div className="flex flex-wrap gap-2">
+            {data.classes.map((c) => <Chip key={c.id} on={c.id === classId} onClick={() => setClassId(c.id)}>{c.name}</Chip>)}
+          </div>
+        )}
+
+        {cls && (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
-              <div>
-                <h3 className="text-lg font-bold">{exam.name}</h3>
-                <p className="text-xs text-slate-500">
-                  {exam.academicYear} · {exam.term} ·{" "}
-                  {exam.components.map((c) => `${c.name} ${c.weight}%`).join(" · ")}
-                </p>
+            <div className="bg-slate-50 rounded-xl p-4 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <b>{cls.entered} of {cls.expected} results complete</b>
+                <span>Class mean: <b>{cls.mean === null ? "—" : `${cls.mean}%`}</b></span>
               </div>
-              {approved ? (
-                <span className="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-emerald-50 text-emerald-700">
-                  <i className="fa-solid fa-lock mr-1" />Approved
-                </span>
-              ) : (
-                <button
-                  onClick={handleApprove}
-                  disabled={approving}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-60"
-                >
-                  <i className="fa-solid fa-circle-check mr-1" />{approving ? "Approving…" : "Approve & lock"}
-                </button>
-              )}
+              <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-500" style={{ width: `${cls.progress || 0}%` }} />
+              </div>
+              {unranked > 0 && <p className="text-amber-700">{unranked} student(s) are not ranked because a subject is missing or they were absent.</p>}
             </div>
 
-            {/* class pills */}
-            <div className="flex flex-wrap gap-2 mt-4">
-              {data.classes.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => setClassId(c.id)}
-                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold ${
-                    c.id === classId ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {c.name}
-                </button>
+            <div className="space-y-2">
+              <p className="text-sm font-bold">Subject means</p>
+              {cls.subjects.map((s) => (
+                <div key={s.id} className="flex items-center gap-3 text-xs">
+                  <span className="w-28 truncate">{s.name}</span>
+                  <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className={`h-full ${barColor(s.mean)}`} style={{ width: `${s.mean || 0}%` }} />
+                  </div>
+                  <b className="w-12 text-right">{s.mean}%</b>
+                </div>
+              ))}
+              {!cls.subjects.length && <p className="text-xs text-slate-400">No marks entered yet.</p>}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <p className="text-sm font-bold">Student ranking</p>
+                {cls.students.length > 0 && <Chip onClick={exportCsv}>Export CSV</Chip>}
+              </div>
+              {cls.students.map((s) => (
+                <div key={s.id} className="flex items-center gap-3 border border-slate-200 rounded-xl p-3 text-xs">
+                  <b className="w-8 text-center text-base text-orange-600">{s.rank ?? "—"}</b>
+                  <div className="flex-1">
+                    <b>{s.name}</b>
+                    <span className="block text-slate-400">{s.admissionNumber} · {s.subjects} subjects{s.pending ? ` · ${s.pending} pending` : ""}</span>
+                  </div>
+                  <b>{s.mean}% · {s.grade || "—"}</b>
+                </div>
               ))}
             </div>
-
-            {cls && (
-              <div className="mt-5 space-y-5">
-                {/* entry progress */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold">Marks entry</span>
-                    <span className="text-slate-500">Class mean: <b className="text-slate-800">{cls.mean === null ? "—" : `${cls.mean}%`}</b></span>
-                  </div>
-                  {cls.progress === null ? (
-                    <p className="text-[11px] text-slate-500 mt-2">
-                      {cls.subjectsAssigned === 0
-                        ? "No subjects are assigned to this class yet, so progress can't be measured."
-                        : "No active students in this class."}
-                    </p>
-                  ) : (
-                    <>
-                      <div className="h-2 bg-slate-200 rounded-full overflow-hidden mt-2">
-                        <div className={`h-full ${cls.progress === 100 ? "bg-emerald-500" : "bg-orange-400"}`} style={{ width: `${cls.progress}%` }} />
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-1.5">
-                        {cls.entered} of {cls.expected} marks entered ({cls.progress}%) · {cls.activeStudents} students × {cls.subjectsAssigned} subjects
-                      </p>
-                      {!approved && cls.progress < 100 && (
-                        <p className="text-[11px] text-amber-700 mt-1">
-                          <i className="fa-solid fa-triangle-exclamation mr-1" />Some marks are still missing — approving locks the exam as it stands.
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {/* subject means */}
-                <div>
-                  <p className="text-[11px] font-bold uppercase text-slate-500 mb-2">Subject means</p>
-                  {cls.subjects.length === 0 ? (
-                    <p className="text-xs text-slate-400">No marks entered yet.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {cls.subjects.map((s) => (
-                        <div key={s.id} className="flex items-center gap-3 text-xs">
-                          <span className="w-32 truncate">{s.name}</span>
-                          <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div className={`h-full ${barColor(s.mean)}`} style={{ width: `${Math.min(100, s.mean)}%` }} />
-                          </div>
-                          <span className="w-12 text-right font-semibold">{s.mean}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* ranking */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-[11px] font-bold uppercase text-slate-500">Student ranking</p>
-                    {cls.students.length > 0 && (
-                      <button onClick={exportCsv} className="text-[11px] font-semibold text-orange-600 hover:text-orange-700">
-                        <i className="fa-solid fa-file-csv mr-1" />Export CSV
-                      </button>
-                    )}
-                  </div>
-                  {cls.students.length === 0 ? (
-                    <p className="text-xs text-slate-400">No marks entered yet.</p>
-                  ) : (
-                    <div className="border border-slate-200 rounded-xl overflow-hidden">
-                      <div className="max-h-64 overflow-y-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-slate-50 text-slate-500 uppercase sticky top-0">
-                            <tr>
-                              <th className="px-4 py-2 w-12">#</th>
-                              <th className="px-4 py-2">Student</th>
-                              <th className="px-4 py-2">Subjects</th>
-                              <th className="px-4 py-2 text-right">Mean</th>
-                              <th className="px-4 py-2 text-right">Grade</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {cls.students.map((s) => (
-                              <tr key={s.id}>
-                                <td className="px-4 py-2 font-semibold text-slate-500">{s.rank}</td>
-                                <td className="px-4 py-2">
-                                  <b>{s.name}</b>
-                                  <span className="block text-[10px] font-mono text-slate-400">{s.admissionNumber}</span>
-                                </td>
-                                <td className="px-4 py-2">{s.subjects}</td>
-                                <td className="px-4 py-2 text-right font-semibold">{s.mean}%</td>
-                                <td className="px-4 py-2 text-right">{s.grade}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </>
         )}
+
+        {data && !approved && (
+          <button onClick={approve} disabled={approving} className="w-full bg-emerald-600 text-white text-sm font-bold py-3 rounded-xl disabled:opacity-60">
+            {approving ? "Approving…" : "Approve and lock results"}
+          </button>
+        )}
+        {approved && <p className="text-center text-sm font-semibold text-emerald-700">Approved and locked</p>}
       </div>
     </div>
   );
