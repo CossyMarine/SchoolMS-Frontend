@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
-import { PERIODS } from "../../utils/timetable";
+import { usePeriods } from "../../utils/timetable";
 import { Kpi, Panel } from "../teacher/Cards";
 import StudentInsights from "./StudentInsights";
 
 export default function StudentOverview({ studentId }) {
+  const [periods] = usePeriods();
   const [data, setData] = useState({});
 
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function StudentOverview({ studentId }) {
         <Panel title="Today's timetable" empty="No lessons today.">
           {today.map((s) => (
             <p key={s._id}>
-              <b>{PERIODS[s.period - 1]}</b> {s.subject?.name} · {s.teacher?.user?.fullName}
+              <b>{periods[s.period - 1]}</b> {s.subject?.name} · {s.teacher?.user?.fullName}
             </p>
           ))}
         </Panel>
