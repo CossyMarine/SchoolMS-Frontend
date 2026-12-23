@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ExamsList from "./ExamsList";
+import ExamBoard from "./ExamBoard";
 import NewExam from "./NewExam";
 import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
@@ -15,7 +15,7 @@ const VIEWS = [
   ["board", "Broadsheet"],
   ["analysis", "Paper analysis"],
 ];
-const SCREENS = { exams: ExamsList, setup: ExamSetup, marks: MarksEntry, board: Broadsheet, analysis: PaperAnalysis };
+const SCREENS = { setup: ExamSetup, marks: MarksEntry, board: Broadsheet, analysis: PaperAnalysis };
 
 export default function ExamsTab() {
   const [view, setView] = useState("exams");
@@ -28,7 +28,9 @@ export default function ExamsTab() {
           <Chip key={key} on={view === key} onClick={() => setView(key)}>{label}</Chip>
         ))}
       </div>
-      {view === "new" ? <NewExam onDone={() => setView("exams")} /> : <View />}
+      {view === "exams" && <ExamBoard onCreate={() => setView("new")} />}
+      {view === "new" && <NewExam onDone={() => setView("exams")} />}
+      {View && <View />}
     </div>
   );
 }
