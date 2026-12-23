@@ -1,12 +1,19 @@
-// src/components/admin/exams/Broadsheet.jsx
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import { Chip, Card } from "./examKit";
 
-const card = "bg-white rounded-xl border border-slate-200";
-const field = "px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-orange-500";
 const fail = (err) => toast.error(err.response?.data?.message || "Failed to load broadsheet");
 const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+const cell = (r) => {
+  if (!r) return "—";
+  if (r.status !== "incomplete") return r.totalPercentage;
+  const states = r.paperScores?.map((p) => p.state) || [];
+  if (states.includes("missing")) return "Inc";
+  if (states.includes("absent")) return "AB";
+  return states.length && states.every((s) => s === "exempt") ? "EX" : "Inc";
+};
 
 export default function Broadsheet() {
   const [exams, setExams] = useState([]);
@@ -36,50 +43,45 @@ export default function Broadsheet() {
       API.get("/students/roster", { params: { classId, stream: stream || undefined } }),
       API.get("/class-subjects", { params: { classId } }),
       API.get(`/exams/${examId}/class/${classId}`),
+      API.get(`/exams/${examId}/summary`, { timeout: 30000 }),
     ])
-      .then(([s, sub, r]) => {
+      .then(([s, sub, r, sum]) => {
         if (!alive) return;
         setSheet({
           students: s.data.students,
-          compulsory: sub.data.compulsory.map((x) => x.subject).filter(Boolean),
-          optional: sub.data.optional.map((x) => x.subject).filter(Boolean),
+          subjects: [...sub.data.compulsory, ...sub.data.optional].map((x) => x.subject).filter(Boolean),
           results: r.data.results,
+          standings: sum.data.classes.find((c) => c.id === classId)?.students || [],
         });
       })
       .catch((err) => alive && fail(err));
     return () => { alive = false; };
   }, [examId, classId, stream]);
 
-  const subjects = sheet ? [...sheet.compulsory, ...sheet.optional] : [];
-  const needed = exam?.components.length || 0;
-
+  const subjects = sheet?.subjects || [];
   let rows = [];
   if (sheet) {
-    // a subject counts only when every paper has a mark
-    const marks = new Map(
-      sheet.results
-        .filter((r) => r.student && r.subject && r.scores.length >= needed)
-        .map((r) => [`${r.student._id}:${r.subject._id}`, r.totalPercentage])
-    );
-    rows = sheet.students.map((s) => {
-      const scores = subjects.map((x) => marks.get(`${s._id}:${x._id}`));
-      const got = scores.filter((v) => v !== undefined);
-      const complete = got.length > 0 && sheet.compulsory.every((x) => marks.has(`${s._id}:${x._id}`));
-      const mean = complete ? Math.round((got.reduce((a, b) => a + b, 0) / got.length) * 10) / 10 : null;
-      return { ...s, scores, mean };
-    });
-    const means = rows.filter((r) => r.mean !== null).map((r) => r.mean);
-    rows = rows
-      .map((r) => ({ ...r, rank: r.mean === null ? null : means.filter((m) => m > r.mean).length + 1 }))
+    const marks = new Map(sheet.results.map((r) => [`${r.student?._id}:${r.subject?._id}`, r]));
+    const standing = new Map(sheet.standings.map((x) => [x.id, x]));
+    rows = sheet.students
+      .map((s) => {
+        const st = standing.get(s._id);
+        return {
+          ...s,
+          rank: (stream ? st?.streamRank : st?.rank) ?? null,
+          mean: st?.mean ?? null,
+          grade: st?.grade ?? null,
+          scores: subjects.map((x) => cell(marks.get(`${s._id}:${x._id}`))),
+        };
+      })
       .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
   }
 
+  const headers = ["Rank", "Adm no", "Student", ...subjects.map((x) => x.name), "Mean", "Grade"];
+  const line = (r) => [r.rank, r.admissionNumber, `${r.firstName} ${r.lastName}`, ...r.scores, r.mean, r.grade];
+
   const exportCSV = () => {
-    const lines = [
-      ["Rank", "Admission No", "Name", ...subjects.map((x) => x.name), "Mean"],
-      ...rows.map((r) => [r.rank, r.admissionNumber, `${r.firstName} ${r.lastName}`, ...r.scores, r.mean]),
-    ];
-    const csv = lines.map((l) => l.map(csvCell).join(",")).join("\n");
+    const csv = [headers, ...rows.map(line)].map((l) => l.map(csvCell).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
@@ -88,62 +90,54 @@ export default function Broadsheet() {
     URL.revokeObjectURL(url);
   };
 
+  const chips = (options, value, onPick) => (
+    <div className="flex flex-wrap gap-2">
+      {options.map(([key, text]) => <Chip key={key} on={value === key} onClick={() => onPick(key)}>{text}</Chip>)}
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
-      <div className={`${card} p-3 flex flex-wrap gap-2 items-center print:hidden`}>
-        <select value={examId} onChange={(e) => { setExamId(e.target.value); setClassId(""); setStream(""); }} className={field}>
-          <option value="">Select exam</option>
-          {exams.map((e) => <option key={e._id} value={e._id}>{e.name} · {e.term} {e.academicYear}</option>)}
-        </select>
-        <select value={classId} onChange={(e) => { setClassId(e.target.value); setStream(""); }} className={field} disabled={!exam}>
-          <option value="">Select class</option>
-          {exam?.classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-        </select>
-        {classDoc?.streams?.length > 0 && (
-          <select value={stream} onChange={(e) => setStream(e.target.value)} className={field}>
-            <option value="">All streams</option>
-            {classDoc.streams.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}
-          </select>
+    <div className="space-y-3">
+      <div className="space-y-3 print:hidden">
+        <Card title="1. Exam">
+          {chips(exams.map((e) => [e._id, `${e.name} · ${e.term} ${e.academicYear}`]), examId,
+            (id) => { setExamId(id); setClassId(""); setStream(""); })}
+        </Card>
+        {exam && (
+          <Card title="2. Class">
+            {chips(exam.classes.map((c) => [c._id, c.name]), classId, (id) => { setClassId(id); setStream(""); })}
+            {classDoc?.streams?.length > 0 &&
+              chips([["", "All streams"], ...classDoc.streams.map((s) => [s.name, s.name])], stream, setStream)}
+          </Card>
         )}
-        <span className="flex-1" />
-        <button onClick={exportCSV} disabled={!rows.length} className="border border-slate-300 hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold px-3 py-2 rounded-lg">
-          <i className="fa-solid fa-file-csv text-orange-500 mr-1" />Export CSV
-        </button>
       </div>
 
-      {!sheet ? (
-        <p className={`${card} p-10 text-center text-sm text-slate-400`}>{examId && classId ? "Loading…" : "Choose an exam and class."}</p>
-      ) : (
-        <div className={`${card} overflow-x-auto`}>
-          <p className="px-5 py-3 text-xs text-slate-500">
-            {exam?.name} · {classDoc?.name} {stream}. Mean and rank appear once all compulsory subjects are complete.
-          </p>
-          <table className="w-full text-left text-xs whitespace-nowrap">
-            <thead className="bg-slate-50 text-slate-500 uppercase">
-              <tr>
-                <th className="px-3 py-3">Rank</th>
-                <th className="px-3 py-3">Adm no.</th>
-                <th className="px-3 py-3">Student</th>
-                {subjects.map((x) => <th key={x._id} className="px-3 py-3">{x.name}</th>)}
-                <th className="px-3 py-3">Mean</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.length === 0 && (
-                <tr><td colSpan={subjects.length + 4} className="px-5 py-8 text-center text-slate-400">No students in this class yet.</td></tr>
-              )}
-              {rows.map((r) => (
-                <tr key={r._id}>
-                  <td className="px-3 py-2 font-semibold">{r.rank ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono">{r.admissionNumber}</td>
-                  <td className="px-3 py-2">{r.firstName} {r.lastName}</td>
-                  {r.scores.map((v, i) => <td key={subjects[i]._id} className="px-3 py-2">{v ?? "—"}</td>)}
-                  <td className="px-3 py-2 font-semibold">{r.mean ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {sheet ? (
+        <div className="bg-white border border-slate-200 rounded-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-4">
+            <p className="text-xs text-slate-500">
+              {exam?.name} · {classDoc?.name} {stream}. AB = absent, EX = exempt, Inc = incomplete. Unranked students have no position.
+            </p>
+            <Chip disabled={!rows.length} onClick={exportCSV}>Export CSV</Chip>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-slate-50 text-slate-500 uppercase">
+                <tr>{headers.map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {!rows.length && <tr><td colSpan={headers.length} className="px-5 py-8 text-center text-slate-400">No students in this class yet.</td></tr>}
+                {rows.map((r) => (
+                  <tr key={r._id} className="hover:bg-orange-50">
+                    {line(r).map((v, i) => <td key={i} className="px-3 py-2">{v ?? "—"}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
+      ) : (
+        <p className="text-sm text-slate-400 text-center border border-dashed rounded-2xl p-10">{examId && classId ? "Loading…" : "Choose an exam and class."}</p>
       )}
     </div>
   );
