@@ -1,3 +1,12 @@
-// src/utils/timetable.js
+import { useEffect, useState } from "react";
+import API from "../api/axios";
+
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-export const PERIODS = ["8:00", "8:50", "10:20", "11:10", "12:00", "2:00"];
+
+export function usePeriods() {
+  const [periods, setPeriods] = useState([]);
+  useEffect(() => {
+    API.get("/timetable/periods").then((r) => setPeriods(r.data.periods)).catch(() => {});
+  }, []);
+  return [periods, setPeriods];
+}
