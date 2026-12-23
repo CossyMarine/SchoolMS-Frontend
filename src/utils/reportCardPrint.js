@@ -1,4 +1,3 @@
-// src/utils/reportCardPrint.js
 // Builds one printable student report card as an HTML string. The same string is
 // used for the on-screen preview and for printing, so what you see is what prints.
 import { fmtDate } from "./printDoc.js";
@@ -6,7 +5,7 @@ import { fmtDate } from "./printDoc.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
 
-// Mirrors the bands in the backend's utils/grading.js
+// Used only by exams without a grading policy; mirrors utils/grading.js in the backend
 const SCALES = {
   percentage: "A 80–100 · B 70–79 · C 60–69 · D 50–59 · E below 50",
   cbc: "EE 80–100 (Exceeding) · ME 60–79 (Meeting) · AE 40–59 (Approaching) · BE below 40 (Below)",
@@ -23,18 +22,32 @@ export const autoRemark = (mean) => {
 
 const th = "padding:6px 8px;text-align:left;font-size:10px;text-transform:uppercase;color:#64748b";
 const td = "padding:6px 8px;font-size:11px;border-bottom:1px solid #e2e8f0;vertical-align:top";
+const small = "font-size:9px;color:#64748b;margin-top:2px";
+
+const paperText = (p) =>
+  p.state === "entered"
+    ? `${p.name}: ${p.score}/${p.maxScore} (${Math.round((p.score / p.maxScore) * 100)}%)`
+    : `${p.name}: ${p.state}`;
 
 /**
  * school        { name, motto, address, phone }
  * exam          { name, academicYear, term, status, components: [{_id, name, weight}] }
  * student       { name, admissionNumber, className, rank, size, mean, grade }
- * card          response of GET /exams/:examId/student/:studentId  ({ results })
+ * card          response of GET /exams/:examId/student/:studentId  ({ exam, results })
  * subjectMeans  { [subjectId]: classMean }
  */
 export function reportCardHTML({ school, exam, student, card, subjectMeans = {}, remark = "", gradingSystem }) {
   const comps = exam.components || [];
   const approved = exam.status === "approved";
   const results = [...(card?.results || [])].sort((a, b) => (a.subject?.name || "").localeCompare(b.subject?.name || ""));
+
+  // the policy frozen on the exam for this student's class
+  const policy = card?.exam?.gradings?.find((g) => g.class === String(results[0]?.class));
+  const bands = policy ? [...policy.bands].sort((a, b) => b.min - a.min) : null;
+  const grade = bands ? bands.find((b) => student.mean >= b.min)?.grade : student.grade;
+  const scale = bands
+    ? bands.map((b) => `${b.grade} from ${b.min}%${b.descriptor ? ` (${b.descriptor})` : ""}`).join(" · ")
+    : SCALES[gradingSystem === "cbc" ? "cbc" : "percentage"];
 
   const compCell = (r, c) => {
     const s = (r.scores || []).find((x) => String(x.componentId) === String(c._id));
@@ -50,19 +63,19 @@ export function reportCardHTML({ school, exam, student, card, subjectMeans = {},
   };
 
   const rows = results
-    .map(
-      (r) => `<tr>
-        <td style="${td}"><b>${esc(r.subject?.name || "—")}</b>${
-          r.teacherComment ? `<div style="font-size:9px;color:#64748b;font-style:italic;margin-top:2px">${esc(r.teacherComment)}</div>` : ""
-        }</td>
+    .map((r) => {
+      const papers = r.paperScores?.length ? `<div style="${small}">${esc(r.paperScores.map(paperText).join(" · "))}</div>` : "";
+      const comment = r.teacherComment ? `<div style="${small};font-style:italic">${esc(r.teacherComment)}</div>` : "";
+      return `<tr>
+        <td style="${td}"><b>${esc(r.subject?.name || "—")}</b>${papers}${comment}</td>
         ${comps.map((c) => `<td style="${td}">${compCell(r, c)}</td>`).join("")}
         <td style="${td};font-weight:700">${r1(r.totalPercentage)}%</td>
         <td style="${td}">${subjectMeans[String(r.subject?._id)] ?? "—"}</td>
         <td style="${td}">${vsAvg(r)}</td>
         <td style="${td};font-weight:700">${esc(r.grade || "—")}</td>
         <td style="${td}">${r.classPosition || "—"}</td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 
   const kpi = (label, value) =>
@@ -88,7 +101,7 @@ export function reportCardHTML({ school, exam, student, card, subjectMeans = {},
       <td style="padding:3px 0;color:#64748b">Class</td><td style="font-weight:700">${esc(student.className)}</td>
       <td style="padding:3px 0;color:#64748b">Printed</td><td style="font-weight:700">${fmtDate(new Date())}</td></tr></table>
     <table style="width:100%;border-collapse:separate;border-spacing:6px 0;margin:0 -6px 12px"><tr>
-      ${kpi("Overall mean", `${student.mean}%`)}${kpi("Grade", esc(student.grade))}${kpi("Class position", `${student.rank} <span style="font-size:11px;color:#64748b;font-weight:400">of ${student.size}</span>`)}${kpi("Subjects", results.length)}
+      ${kpi("Overall mean", `${student.mean}%`)}${kpi("Grade", esc(grade))}${kpi("Class position", `${student.rank} <span style="font-size:11px;color:#64748b;font-weight:400">of ${student.size}</span>`)}${kpi("Subjects", results.length)}
     </tr></table>
     <table style="width:100%;border-collapse:collapse">
       <tr style="background:#f1f5f9">
@@ -97,7 +110,7 @@ export function reportCardHTML({ school, exam, student, card, subjectMeans = {},
       </tr>
       ${rows || `<tr><td colspan="${comps.length + 6}" style="${td};text-align:center;color:#94a3b8">No marks recorded</td></tr>`}
       <tr style="background:#f8fafc;font-weight:700">
-        <td style="${td}" colspan="${comps.length + 1}">Overall mean</td><td style="${td}">${student.mean}%</td><td style="${td}"></td><td style="${td}"></td><td style="${td}">${esc(student.grade)}</td><td style="${td}">${student.rank}/${student.size}</td>
+        <td style="${td}" colspan="${comps.length + 1}">Overall mean</td><td style="${td}">${student.mean}%</td><td style="${td}"></td><td style="${td}"></td><td style="${td}">${esc(grade)}</td><td style="${td}">${student.rank}/${student.size}</td>
       </tr>
     </table>
     <div style="margin-top:12px;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px">
@@ -105,6 +118,6 @@ export function reportCardHTML({ school, exam, student, card, subjectMeans = {},
       <div style="font-size:11px;min-height:28px">${esc(remark)}</div>
     </div>
     <div style="display:flex;gap:24px;margin-top:30px;font-size:10px;color:#64748b">${sign("Class teacher")}${sign("Principal")}${sign("Date")}</div>
-    <p style="margin-top:12px;font-size:9px;color:#94a3b8">Grading: ${gradingSystem === "cbc" ? SCALES.cbc : SCALES.percentage}</p>
+    <p style="margin-top:12px;font-size:9px;color:#94a3b8">Grading: ${esc(scale)}</p>
   </div>`;
 }
