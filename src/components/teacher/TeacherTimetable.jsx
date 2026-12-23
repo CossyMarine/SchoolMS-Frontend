@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import API from "../../api/axios";
-import { DAYS, PERIODS } from "../../utils/timetable";
+import { DAYS, usePeriods } from "../../utils/timetable";
 import ExamTimetableView from "../ExamTimetableView";
 import { Chip } from "../admin/exams/examKit";
 
 export default function TeacherTimetable({ onOpenClass }) {
   const now = new Date().getDay();
+  const [periods] = usePeriods();
   const [view, setView] = useState("lessons");
   const [day, setDay] = useState(DAYS[now >= 1 && now <= 5 ? now - 1 : 0]);
   const [slots, setSlots] = useState([]);
@@ -37,7 +38,7 @@ export default function TeacherTimetable({ onOpenClass }) {
               onClick={() => onOpenClass(s.class?._id, s.subject?._id)}
               className="w-full text-left bg-white border border-slate-200 rounded-xl p-4 flex gap-4 text-xs hover:border-orange-400"
             >
-              <b className="w-12">{PERIODS[s.period - 1]}</b>
+              <b className="w-12">{periods[s.period - 1]}</b>
               <span>
                 <b className="block">{s.subject?.name}</b>
                 {s.class?.name} {s.stream} {s.room || s.class?.room}
