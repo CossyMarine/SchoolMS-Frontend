@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../api/axios";
-import { DAYS, PERIODS } from "../utils/timetable";
+import { DAYS, usePeriods } from "../utils/timetable";
 import ExamTimetableView from "./ExamTimetableView";
 import { Chip } from "./admin/exams/examKit";
 
-export function WeekGrid({ slots, renderSlot, onPick }) {
+export function WeekGrid({ periods, slots, renderSlot, onPick }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
       <table className="w-full min-w-[640px] text-xs">
@@ -16,8 +16,8 @@ export function WeekGrid({ slots, renderSlot, onPick }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {PERIODS.map((time, i) => (
-            <tr key={time}>
+          {periods.map((time, i) => (
+            <tr key={i}>
               <td className="p-3 font-mono text-slate-500">{time}</td>
               {DAYS.map((day) => {
                 const slot = slots.find((s) => s.day === day && s.period === i + 1);
@@ -40,6 +40,7 @@ export function WeekGrid({ slots, renderSlot, onPick }) {
 }
 
 export default function Timetable({ url, forTeacher }) {
+  const [periods] = usePeriods();
   const [slots, setSlots] = useState([]);
   const [view, setView] = useState("lessons");
 
@@ -65,6 +66,7 @@ export default function Timetable({ url, forTeacher }) {
         <ExamTimetableView url={examUrl} />
       ) : (
         <WeekGrid
+          periods={periods}
           slots={slots}
           renderSlot={(s) => (
             <>
