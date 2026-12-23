@@ -1,11 +1,12 @@
-// src/components/admin/exams/ExamsTab.jsx
 import { useState } from "react";
 import ExamsList from "./ExamsList";
 import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
+import ExamSetup from "./ExamSetup";
 
 const VIEWS = [
   ["exams", "Exams", ExamsList],
+  ["setup", "Exam setup", ExamSetup],
   ["marks", "Marks entry", MarksEntry],
   ["board", "Broadsheet", Broadsheet],
 ];
@@ -16,7 +17,7 @@ export default function ExamsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 print:hidden">
+      <div className="flex flex-wrap gap-2 print:hidden">
         {VIEWS.map(([key, label]) => (
           <button
             key={key}
