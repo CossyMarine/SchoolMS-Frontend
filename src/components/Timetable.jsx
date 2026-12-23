@@ -1,8 +1,9 @@
-// src/components/Timetable.jsx
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../api/axios";
 import { DAYS, PERIODS } from "../utils/timetable";
+import ExamTimetableView from "./ExamTimetableView";
+import { Chip } from "./admin/exams/examKit";
 
 export function WeekGrid({ slots, renderSlot, onPick }) {
   return (
@@ -40,6 +41,7 @@ export function WeekGrid({ slots, renderSlot, onPick }) {
 
 export default function Timetable({ url, forTeacher }) {
   const [slots, setSlots] = useState([]);
+  const [view, setView] = useState("lessons");
 
   useEffect(() => {
     let alive = true;
@@ -50,21 +52,29 @@ export default function Timetable({ url, forTeacher }) {
     return () => { alive = false; };
   }, [url]);
 
+  const examUrl = forTeacher ? "/exams/timetables/mine" : `/exams/timetables/student/${url.split("/").pop()}`;
+
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-bold">{forTeacher ? "My Timetable" : "Timetable"}</h2>
-      <WeekGrid
-        slots={slots}
-        renderSlot={(s) => (
-          <>
-            <p className="font-bold">{s.subject?.name}</p>
-            <p className="text-slate-500">
-              {forTeacher ? `${s.class?.name} ${s.stream}` : s.teacher?.user?.fullName}
-            </p>
-            <p className="text-slate-400">{s.room || s.class?.room}</p>
-          </>
-        )}
-      />
+      <div className="flex gap-2">
+        <Chip on={view === "lessons"} onClick={() => setView("lessons")}>Lessons</Chip>
+        <Chip on={view === "exams"} onClick={() => setView("exams")}>Exams</Chip>
+      </div>
+      {view === "exams" ? (
+        <ExamTimetableView url={examUrl} />
+      ) : (
+        <WeekGrid
+          slots={slots}
+          renderSlot={(s) => (
+            <>
+              <p className="font-bold">{s.subject?.name}</p>
+              <p className="text-slate-500">{forTeacher ? `${s.class?.name} ${s.stream}` : s.teacher?.user?.fullName}</p>
+              <p className="text-slate-400">{s.room || s.class?.room}</p>
+            </>
+          )}
+        />
+      )}
     </div>
   );
 }
