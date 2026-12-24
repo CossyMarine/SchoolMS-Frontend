@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
 import MarksSheet from "../marks/MarksSheet";
+import RubricSheet from "../marks/RubricSheet";
 import { Chip, Confirm } from "../admin/exams/examKit";
 
 export default function ResultEntry({ assignments, initialIndex = 0 }) {
   const [idx, setIdx] = useState(initialIndex);
   const [exams, setExams] = useState([]);
   const [examId, setExamId] = useState("");
+  const [mode, setMode] = useState("marks");
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(null);
   const [submissions, setSubmissions] = useState([]);
@@ -45,9 +47,13 @@ export default function ResultEntry({ assignments, initialIndex = 0 }) {
   }, [examId]);
 
   const onDirty = useCallback((v) => setDirty(v), []);
-  const guard = (apply) => (dirty ? setPending(() => apply) : apply());
+  const guard = (apply) => {
+    const run = () => { setDirty(false); apply(); };
+    if (dirty) setPending(() => run);
+    else apply();
+  };
   const answer = (yes) => {
-    if (yes) { setDirty(false); pending(); }
+    if (yes) pending();
     setPending(null);
   };
 
@@ -96,22 +102,32 @@ export default function ResultEntry({ assignments, initialIndex = 0 }) {
         </div>
       </div>
 
-      {submitted && <p className="bg-emerald-50 text-emerald-800 text-sm rounded-xl p-3">Submitted. Ask an administrator to return these marks if you need to change them.</p>}
-      {returned && <p className="bg-red-50 text-red-700 text-sm rounded-xl p-3">Returned for correction: {returned.note}</p>}
+      <div className="flex gap-2">
+        {[["marks", "Marks"], ["rubric", "Rubric"]].map(([key, label]) => (
+          <Chip key={key} on={mode === key} onClick={() => mode !== key && guard(() => setMode(key))}>{label}</Chip>
+        ))}
+      </div>
 
-      {exam && a && (
+      {mode === "marks" && submitted && <p className="bg-emerald-50 text-emerald-800 text-sm rounded-xl p-3">Submitted. Ask an administrator to return these marks if you need to change them.</p>}
+      {mode === "marks" && returned && <p className="bg-red-50 text-red-700 text-sm rounded-xl p-3">Returned for correction: {returned.note}</p>}
+
+      {exam && a && mode === "marks" && (
         <MarksSheet key={`${examId}-${idx}`} exam={exam} classId={classId} subjectId={subjectId}
           stream={a.stream} studentsUrl="/students/roster" onDirty={onDirty} />
       )}
+      {exam && a && mode === "rubric" && (
+        <RubricSheet key={`${examId}-${idx}`} examId={examId} classId={classId} subjectId={subjectId}
+          stream={a.stream} studentsUrl="/students/roster" onDirty={onDirty} />
+      )}
 
-      {exam?.status === "open" && !submitted && (
+      {mode === "marks" && exam?.status === "open" && !submitted && (
         <button onClick={() => setAsking(true)} disabled={dirty}
           className="w-full bg-emerald-600 disabled:opacity-50 text-white text-sm font-bold py-3 rounded-xl">
           {dirty ? "Save your marks before submitting" : "3. Submit marks for approval"}
         </button>
       )}
       {asking && <Confirm message="Submit these marks? You won’t be able to edit them unless they are returned." onAnswer={submit} />}
-      {pending && <Confirm message="Discard unsaved marks?" onAnswer={answer} />}
+      {pending && <Confirm message="Discard unsaved entries?" onAnswer={answer} />}
     </div>
   );
 }
