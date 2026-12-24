@@ -4,6 +4,8 @@ import NewExam from "./NewExam";
 import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
 import ExamSetup from "./ExamSetup";
+import ResultRules from "./ResultRules";
+import Submissions from "./Submissions";
 import PaperAnalysis from "./PaperAnalysis";
 import { Chip } from "./examKit";
 
@@ -11,11 +13,16 @@ const VIEWS = [
   ["exams", "Exams"],
   ["new", "+ Create exam"],
   ["setup", "Marking rules"],
+  ["rules", "Result rules"],
   ["marks", "Marks entry"],
+  ["submissions", "Submissions"],
   ["board", "Broadsheet"],
   ["analysis", "Paper analysis"],
 ];
-const SCREENS = { setup: ExamSetup, marks: MarksEntry, board: Broadsheet, analysis: PaperAnalysis };
+const SCREENS = {
+  setup: ExamSetup, rules: ResultRules, marks: MarksEntry,
+  submissions: Submissions, board: Broadsheet, analysis: PaperAnalysis,
+};
 
 export default function ExamsTab() {
   const [view, setView] = useState("exams");
@@ -24,9 +31,7 @@ export default function ExamsTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 print:hidden">
-        {VIEWS.map(([key, label]) => (
-          <Chip key={key} on={view === key} onClick={() => setView(key)}>{label}</Chip>
-        ))}
+        {VIEWS.map(([key, label]) => <Chip key={key} on={view === key} onClick={() => setView(key)}>{label}</Chip>)}
       </div>
       {view === "exams" && <ExamBoard onCreate={() => setView("new")} />}
       {view === "new" && <NewExam onDone={() => setView("exams")} />}
