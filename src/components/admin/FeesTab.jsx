@@ -10,6 +10,7 @@ import FeeSetupView from "./fees/FeeSetupView";
 import SponsorsView from "./fees/SponsorsView";
 import LedgerView from "./fees/LedgerView";
 import AuditView from "./fees/AuditView";
+import FeeReport from "./fees/FeeReport";
 import { BillingModal } from "./fees/FeeSetupModals";
 import {
   PayModal, StatementModal, ReverseModal, SponsorFormModal,
@@ -91,7 +92,10 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
             {roster.academicYear ? ` · ${roster.academicYear}` : ""}
           </p>
         </div>
-        <button onClick={() => open({ type: "bursary" })} className={`${btn} ml-auto print:hidden`}>Record bursary</button>
+        <div className="ml-auto">
+          <FeeReport classes={classes} />
+        </div>
+        <button onClick={() => open({ type: "bursary" })} className={`${btn} print:hidden`}>Record bursary</button>
         <button onClick={() => open({ type: "pay" })} className={`${btnO} print:hidden`}><i className="fa-solid fa-plus mr-1" />Record payment</button>
       </div>
 
