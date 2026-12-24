@@ -1,4 +1,3 @@
-// src/components/portal/StudentInsights.jsx
 import { useEffect, useState } from "react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid,
@@ -6,15 +5,16 @@ import {
 import API from "../../api/axios";
 
 const tick = { fontSize: 11, fill: "#64748b" };
+const EMPTY = { attendance: [], trend: [], subjects: [] };
 
 function Card({ title, empty, children }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5">
+    <div className="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 min-w-0">
       <h3 className="font-bold text-sm mb-3">{title}</h3>
       {empty ? (
-        <p className="text-xs text-gray-400">{empty}</p>
+        <p className="text-xs text-slate-400">{empty}</p>
       ) : (
-        <div className="h-56">
+        <div className="h-60">
           <ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer>
         </div>
       )}
@@ -25,7 +25,7 @@ function Card({ title, empty, children }) {
 // shared grid, axes and tooltip for all three charts
 const frame = (xKey) => [
   <CartesianGrid key="g" strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />,
-  <XAxis key="x" dataKey={xKey} tick={tick} />,
+  <XAxis key="x" dataKey={xKey} tick={tick} padding={{ left: 12, right: 12 }} />,
   <YAxis key="y" domain={[0, 100]} tick={tick} width={30} />,
   <Tooltip key="t" formatter={(v) => `${v}%`} />,
 ];
@@ -37,26 +37,26 @@ export default function StudentInsights({ studentId }) {
     let alive = true;
     setData(null);
     API.get(`/students/${studentId}/insights`)
-      .then((res) => alive && setData(res.data))
-      .catch(() => alive && setData({ attendance: [], trend: [], subjects: [] }));
+      .then((res) => alive && setData({ ...EMPTY, ...res.data }))
+      .catch(() => alive && setData(EMPTY));
     return () => { alive = false; };
   }, [studentId]);
 
-  if (!data) return <p className="text-xs text-gray-400">Loading…</p>;
+  if (!data) return <p className="text-xs text-slate-400">Loading…</p>;
 
   return (
-    <div className="grid lg:grid-cols-2 gap-6">
-      <div className="lg:col-span-2">
+    <div className="grid lg:grid-cols-2 gap-4">
+      <div className="lg:col-span-2 min-w-0">
         <Card
           title={`Latest scores vs. class average${data.latestExam ? ` · ${data.latestExam}` : ""}`}
           empty={!data.subjects.length && "No published results yet."}
         >
-          <BarChart data={data.subjects}>
+          <LineChart data={data.subjects}>
             {frame("name")}
             <Legend />
-            <Bar dataKey="student" name="Student" fill="#f97316" />
-            <Bar dataKey="classMean" name="Class average" fill="#cbd5e1" />
-          </BarChart>
+            <Line type="monotone" dataKey="student" name="Student" stroke="#f97316" strokeWidth={3} dot={{ r: 4 }} />
+            <Line type="monotone" dataKey="classMean" name="Class average" stroke="#94a3b8" strokeWidth={3} dot={{ r: 4 }} />
+          </LineChart>
         </Card>
       </div>
       <Card title="Performance trend" empty={!data.trend.length && "No published results yet."}>
