@@ -10,8 +10,12 @@ export default function ResultEntry({ assignments, initialIndex = 0 }) {
   const [examId, setExamId] = useState("");
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [asking, setAsking] = useState(false);
   const a = assignments[idx];
   const classId = a?.class?._id;
+  const subjectId = a?.subject?._id;
+  const stream = a?.stream || "";
   const exam = exams.find((e) => e._id === examId);
 
   useEffect(() => {
@@ -30,11 +34,37 @@ export default function ResultEntry({ assignments, initialIndex = 0 }) {
     return () => { alive = false; };
   }, [classId]);
 
+  useEffect(() => {
+    setSubmissions([]);
+    if (!examId) return;
+    let alive = true;
+    API.get(`/exams/${examId}/submissions`)
+      .then((r) => alive && setSubmissions(r.data.submissions))
+      .catch(() => toast.error("Failed to load submission status"));
+    return () => { alive = false; };
+  }, [examId]);
+
   const onDirty = useCallback((v) => setDirty(v), []);
   const guard = (apply) => (dirty ? setPending(() => apply) : apply());
   const answer = (yes) => {
     if (yes) { setDirty(false); pending(); }
     setPending(null);
+  };
+
+  const mine = submissions.filter((s) => s.class === classId && s.subject === subjectId && (!s.stream || s.stream === stream));
+  const submitted = mine.some((s) => s.status === "submitted");
+  const returned = !submitted && mine.find((s) => s.status === "returned");
+
+  const submit = async (yes) => {
+    setAsking(false);
+    if (!yes) return;
+    try {
+      const res = await API.post(`/exams/${examId}/submissions`, { classId, subjectId, stream });
+      setSubmissions((list) => [...list.filter((s) => s._id !== res.data.submission._id), res.data.submission]);
+      toast.success("Marks submitted");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to submit");
+    }
   };
 
   if (!assignments.length) return <p className="text-sm text-slate-400">You have no subject assignments yet.</p>;
@@ -66,10 +96,21 @@ export default function ResultEntry({ assignments, initialIndex = 0 }) {
         </div>
       </div>
 
+      {submitted && <p className="bg-emerald-50 text-emerald-800 text-sm rounded-xl p-3">Submitted. Ask an administrator to return these marks if you need to change them.</p>}
+      {returned && <p className="bg-red-50 text-red-700 text-sm rounded-xl p-3">Returned for correction: {returned.note}</p>}
+
       {exam && a && (
-        <MarksSheet key={`${examId}-${idx}`} exam={exam} classId={classId} subjectId={a.subject?._id}
+        <MarksSheet key={`${examId}-${idx}`} exam={exam} classId={classId} subjectId={subjectId}
           stream={a.stream} studentsUrl="/students/roster" onDirty={onDirty} />
       )}
+
+      {exam?.status === "open" && !submitted && (
+        <button onClick={() => setAsking(true)} disabled={dirty}
+          className="w-full bg-emerald-600 disabled:opacity-50 text-white text-sm font-bold py-3 rounded-xl">
+          {dirty ? "Save your marks before submitting" : "3. Submit marks for approval"}
+        </button>
+      )}
+      {asking && <Confirm message="Submit these marks? You won’t be able to edit them unless they are returned." onAnswer={submit} />}
       {pending && <Confirm message="Discard unsaved marks?" onAnswer={answer} />}
     </div>
   );
