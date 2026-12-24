@@ -3,6 +3,7 @@ import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
 import BottomNav from "../components/BottomNav";
+import TeacherBanner from "../components/teacher/TeacherBanner";
 import SubjectDashboard from "../components/teacher/SubjectDashboard";
 import ClassDashboard from "../components/teacher/ClassDashboard";
 import ClassTrends from "../components/teacher/ClassTrends";
@@ -72,11 +73,8 @@ export default function TeacherDashboard() {
       {classTeacherOf?.class && (
         <div className="flex bg-slate-100 rounded-lg p-1 text-xs font-semibold">
           {["subject", "class"].map((m) => (
-            <button
-              key={m}
-              onClick={() => switchMode(m)}
-              className={`px-3 py-1.5 rounded-md capitalize ${mode === m ? "bg-white text-orange-600 shadow-sm" : "text-slate-500"}`}
-            >
+            <button key={m} onClick={() => switchMode(m)}
+              className={`px-3 py-1.5 rounded-md capitalize ${mode === m ? "bg-white text-orange-600 shadow-sm" : "text-slate-500"}`}>
               {m}<span className="hidden sm:inline"> teacher</span>
             </button>
           ))}
@@ -97,6 +95,7 @@ export default function TeacherDashboard() {
       headerSlot={header}
     >
       <div className="space-y-6 pb-16 md:pb-0">
+        <TeacherBanner mode={mode} name={user?.fullName} assignments={assignments} classTeacherOf={classTeacherOf} />
         {tab === "overview" && mode === "subject" && (
           <SubjectDashboard assignments={assignments} onOpenMarks={(i) => open("marks", i)} />
         )}
@@ -106,7 +105,7 @@ export default function TeacherDashboard() {
             <ClassTrends />
           </>
         )}
-        {tab === "classes" && <ClassRoster assignments={assignments} initialIndex={picked} />}
+        {tab === "classes" && <ClassRoster assignments={assignments} classTeacherOf={classTeacherOf} initialIndex={picked} />}
         {tab === "marks" && <ResultEntry assignments={assignments} initialIndex={picked} />}
         {tab === "timetable" && <TeacherTimetable onOpenClass={openClass} />}
         {tab === "attendance" && <AttendanceEntry classTeacherOf={classTeacherOf} />}
