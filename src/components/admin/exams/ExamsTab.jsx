@@ -6,7 +6,7 @@ import Broadsheet from "./Broadsheet";
 import ExamSetup from "./ExamSetup";
 import ResultRules from "./ResultRules";
 import Rubrics from "./Rubrics";
-import Submissions from "../Submissions";
+import Submissions from "./Submissions";
 import PaperAnalysis from "./PaperAnalysis";
 import Analytics from "./Analytics";
 import ReportSettings from "./ReportSettings";
