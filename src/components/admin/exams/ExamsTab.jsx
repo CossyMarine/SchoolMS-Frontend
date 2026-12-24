@@ -5,6 +5,7 @@ import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
 import ExamSetup from "./ExamSetup";
 import ResultRules from "./ResultRules";
+import Rubrics from "./Rubrics";
 import Submissions from "./Submissions";
 import PaperAnalysis from "./PaperAnalysis";
 import { Chip } from "./examKit";
@@ -13,6 +14,7 @@ const VIEWS = [
   ["exams", "Exams"],
   ["new", "+ Create exam"],
   ["setup", "Marking rules"],
+  ["rubrics", "Rubrics"],
   ["rules", "Result rules"],
   ["marks", "Marks entry"],
   ["submissions", "Submissions"],
@@ -20,7 +22,7 @@ const VIEWS = [
   ["analysis", "Paper analysis"],
 ];
 const SCREENS = {
-  setup: ExamSetup, rules: ResultRules, marks: MarksEntry,
+  setup: ExamSetup, rubrics: Rubrics, rules: ResultRules, marks: MarksEntry,
   submissions: Submissions, board: Broadsheet, analysis: PaperAnalysis,
 };
 
