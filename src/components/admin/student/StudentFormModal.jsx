@@ -63,6 +63,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const [manualNumber, setManualNumber] = useState("");
   const [dorms, setDorms] = useState([]);
   const [duplicates, setDuplicates] = useState([]);
+  const [drafts, setDrafts] = useState([]);
+  const [draftId, setDraftId] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -75,6 +77,11 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const ccStreams = streamNames(classes.find((c) => c._id === cc.classId));
   const primaryIndex = Math.max(0, guardians.findIndex((g) => g.isPrimaryContact));
   const effectiveGender = genderMode === "allMale" ? "male" : genderMode === "allFemale" ? "female" : gender;
+
+  useEffect(() => {
+    if (isEdit) return;
+    API.get("/students/drafts").then((res) => setDrafts(res.data.drafts)).catch(() => {});
+  }, [isEdit]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -115,6 +122,47 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   }, [academicYear, isEdit]);
 
   useEffect(() => setDuplicates([]), [fullName, dateOfBirth]);
+
+  const loadDraft = (id) => {
+    setDraftId(id);
+    const d = drafts.find((x) => x._id === id)?.data;
+    if (!d) return;
+    setFullName(d.fullName || "");
+    setAdmissionDate(d.admissionDate || today());
+    setAcademicYear(d.academicYear || currentYear);
+    setYearTouched(!!d.yearTouched);
+    setDateOfBirth(d.dateOfBirth || "");
+    setGender(d.gender || "");
+    setClassId(d.classId || "");
+    setStream(d.stream || "");
+    setDormId(d.dormId || "");
+    setDisplayRole(d.displayRole || "");
+    setGuardians(d.guardians?.length ? d.guardians : [emptyGuardian(true)]);
+    setRecords(d.records || emptyRecords());
+    setManualAdmission(!!d.manualAdmission);
+    setManualNumber(d.manualNumber || "");
+  };
+
+  const saveDraft = async () => {
+    setSaving(true);
+    try {
+      const res = await API.post("/students/drafts", {
+        draftId: draftId || undefined,
+        data: {
+          fullName, admissionDate, academicYear, yearTouched, dateOfBirth, gender, classId,
+          stream, dormId, displayRole, guardians, records, manualAdmission, manualNumber,
+        },
+      });
+      const { draft } = res.data;
+      setDrafts((prev) => [draft, ...prev.filter((x) => x._id !== draft._id)]);
+      setDraftId(draft._id);
+      toast.success("Draft saved");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save draft");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const changeDate = (value) => {
     setAdmissionDate(value);
@@ -206,6 +254,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
         } catch (err) {
           toast.warn(`Official details not saved: ${err.response?.data?.message || "edit the learner to retry"}`);
         }
+        if (draftId) await API.delete(`/students/drafts/${draftId}`).catch(() => {});
       }
       warnings.forEach((w) => toast.warn(w));
       onSaved(created);
@@ -263,6 +312,15 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
         </div>
 
         <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-4">
+          {!isEdit && drafts.length > 0 && (
+            <select value={draftId} onChange={(e) => loadDraft(e.target.value)} className={inp}>
+              <option value="">Resume a saved draft…</option>
+              {drafts.map((d) => (
+                <option key={d._id} value={d._id}>{d.label} ({new Date(d.updatedAt).toLocaleDateString()})</option>
+              ))}
+            </select>
+          )}
+
           <div>
             <label className={lbl}>Learner's full official name</label>
             <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className={inp} />
@@ -462,6 +520,11 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
             <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-semibold border border-slate-300 rounded-lg">
               Cancel
             </button>
+            {!isEdit && (
+              <button type="button" onClick={saveDraft} disabled={saving} className="px-4 py-2 text-xs font-semibold border border-orange-300 text-orange-700 rounded-lg disabled:opacity-60">
+                Save draft
+              </button>
+            )}
             <button type="submit" disabled={saving} className="px-4 py-2 text-xs font-bold bg-orange-500 text-white rounded-lg disabled:opacity-60">
               {saving ? "Saving…" : isEdit ? "Save changes" : "Admit student"}
             </button>
