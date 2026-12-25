@@ -1,5 +1,6 @@
 // src/components/DashboardShell.jsx
 import { useState } from "react";
+import MedicalCare from "./MedicalCare";
 
 export default function DashboardShell({
   brandLabel,
@@ -93,6 +94,7 @@ export default function DashboardShell({
 
         <main className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">{children}</main>
       </div>
+      <MedicalCare />
     </div>
   );
 }
