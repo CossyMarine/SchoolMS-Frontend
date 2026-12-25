@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import API from "../../../api/axios";
+import ExportPreview from "../../ExportPreview";
 import { Chip } from "./examKit";
 
-const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const barColor = (v) => (v >= 70 ? "bg-emerald-500" : v >= 50 ? "bg-orange-400" : "bg-red-500");
 
 export default function ExamResultsModal({ examId, onClose, onApprove }) {
@@ -33,20 +33,6 @@ export default function ExamResultsModal({ examId, onClose, onApprove }) {
   const cls = data?.classes.find((c) => c.id === classId);
   const approved = exam?.status === "approved";
   const unranked = cls?.students.filter((s) => !s.rank).length || 0;
-
-  const exportCsv = () => {
-    const rows = [
-      ["Rank", "Admission No", "Name", "Subjects", "Mean %", "Grade", "Points"],
-      ...cls.students.map((s) => [s.rank, s.admissionNumber, s.name, s.subjects, s.mean, s.grade, s.points]),
-    ];
-    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${exam.name} - ${cls.name}.csv`.replace(/[\\/:*?"<>|]/g, "-");
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   const approve = async () => {
     setApproving(true);
@@ -102,9 +88,14 @@ export default function ExamResultsModal({ examId, onClose, onApprove }) {
             </div>
 
             <div className="space-y-2">
-              <div className="flex justify-between items-center">
+              <div className="flex justify-between items-center gap-2">
                 <p className="text-sm font-bold">Student ranking</p>
-                {cls.students.length > 0 && <Chip onClick={exportCsv}>Export CSV</Chip>}
+                <ExportPreview
+                  title={`${exam.name} results, ${cls.name} ${exam.term}`}
+                  year={exam.academicYear}
+                  columns={["Rank", "Adm No", "Student Name", "Subjects", "Mean %", "Grade", "Points"]}
+                  rows={cls.students.map((s) => [s.rank, s.admissionNumber, s.name, s.subjects, s.mean, s.grade, s.points].map((v) => v ?? "—"))}
+                />
               </div>
               {cls.students.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 border border-slate-200 rounded-xl p-3 text-xs">
