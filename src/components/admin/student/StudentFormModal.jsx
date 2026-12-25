@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import LearnerRecordFields, { emptyRecords } from "./LearnerRecordFields";
 
 const emptyGuardian = (primary = false) => ({
   name: "", relationship: "", phone: "", email: "", isPrimaryContact: primary, createLogin: false,
@@ -53,6 +54,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
       ? student.guardians.map((g) => ({ ...emptyGuardian(), ...g, createLogin: false }))
       : [emptyGuardian(true)]
   );
+  // null while an existing record is loading, so it can never be overwritten with blanks
+  const [records, setRecords] = useState(isEdit ? null : emptyRecords());
 
   const [more, setMore] = useState(false);
   const [manualAdmission, setManualAdmission] = useState(false);
@@ -72,6 +75,24 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const ccStreams = streamNames(classes.find((c) => c._id === cc.classId));
   const primaryIndex = Math.max(0, guardians.findIndex((g) => g.isPrimaryContact));
   const effectiveGender = genderMode === "allMale" ? "male" : genderMode === "allFemale" ? "female" : gender;
+
+  useEffect(() => {
+    if (!isEdit) return;
+    API.get(`/students/${student._id}/records`)
+      .then((res) => {
+        const blank = emptyRecords();
+        const { officialIdentifiers, previousSchool } = res.data.records;
+        setRecords({
+          officialIdentifiers: { ...blank.officialIdentifiers, ...officialIdentifiers },
+          previousSchool: {
+            ...blank.previousSchool,
+            ...previousSchool,
+            transferDate: previousSchool.transferDate?.slice(0, 10) || "",
+          },
+        });
+      })
+      .catch(() => toast.error("Couldn't load the learner's official details"));
+  }, [isEdit, student?._id]);
 
   // new admissions: the year follows the date until the admin picks one
   useEffect(() => {
@@ -144,6 +165,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
       let warnings = [];
       let created;
       if (isEdit) {
+        if (records) await API.patch(`/students/${student._id}/records`, { records });
         const [firstName, ...rest] = name.split(" ");
         await API.patch(`/students/${student._id}`, {
           ...(nameChanged && { firstName, lastName: rest.join(" ") }),
@@ -171,11 +193,19 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
           displayRole,
           admissionNumber: manualAdmission ? manualNumber.trim() : undefined,
           guardians,
+          records,
           confirmDuplicate,
         });
         warnings = res.data.warnings || [];
         created = res.data.student;
         toast.success(`Student admitted: ${created.admissionNumber}`);
+
+        // the learner already exists now, so a failure here must not look like a failed admission
+        try {
+          await API.patch(`/students/${created._id}/records`, { records });
+        } catch (err) {
+          toast.warn(`Official details not saved: ${err.response?.data?.message || "edit the learner to retry"}`);
+        }
       }
       warnings.forEach((w) => toast.warn(w));
       onSaved(created);
@@ -403,6 +433,12 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
                   + Add guardian
                 </button>
               </div>
+
+              {records ? (
+                <LearnerRecordFields value={records} onChange={setRecords} />
+              ) : (
+                <p className="text-xs text-slate-500">Official details not loaded.</p>
+              )}
             </div>
           )}
 
