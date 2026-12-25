@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import ExportPreview from "../../ExportPreview";
 import { Chip, Card } from "./examKit";
 
 const fail = (err) => toast.error(err.response?.data?.message || "Failed to load broadsheet");
-const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 const cell = (r) => {
   if (!r) return "—";
@@ -77,18 +77,10 @@ export default function Broadsheet() {
       .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
   }
 
-  const headers = ["Rank", "Adm no", "Student", ...subjects.map((x) => x.name), "Mean", "Grade"];
-  const line = (r) => [r.rank, r.admissionNumber, `${r.firstName} ${r.lastName}`, ...r.scores, r.mean, r.grade];
-
-  const exportCSV = () => {
-    const csv = [headers, ...rows.map(line)].map((l) => l.map(csvCell).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Broadsheet_${classDoc?.name}${stream ? `_${stream}` : ""}_${exam?.name}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const headers = ["Rank", "Adm No", "Student Name", ...subjects.map((x) => x.name), "Mean", "Grade"];
+  const lines = rows.map((r) =>
+    [r.rank, r.admissionNumber, `${r.firstName} ${r.lastName}`, ...r.scores, r.mean, r.grade].map((v) => v ?? "—"));
+  const title = `Broadsheet, ${classDoc?.name || ""} ${stream} ${exam?.name || ""} ${exam?.term || ""}`.replace(/\s+/g, " ");
 
   const chips = (options, value, onPick) => (
     <div className="flex flex-wrap gap-2">
@@ -115,10 +107,8 @@ export default function Broadsheet() {
       {sheet ? (
         <div className="bg-white border border-slate-200 rounded-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 p-4">
-            <p className="text-xs text-slate-500">
-              {exam?.name} · {classDoc?.name} {stream}. AB = absent, EX = exempt, Inc = incomplete. Unranked students have no position.
-            </p>
-            <Chip disabled={!rows.length} onClick={exportCSV}>Export CSV</Chip>
+            <p className="text-xs text-slate-500">AB = absent, EX = exempt, Inc = incomplete.</p>
+            <ExportPreview title={title} columns={headers} rows={lines} year={exam?.academicYear} />
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
@@ -126,10 +116,10 @@ export default function Broadsheet() {
                 <tr>{headers.map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {!rows.length && <tr><td colSpan={headers.length} className="px-5 py-8 text-center text-slate-400">No students in this class yet.</td></tr>}
-                {rows.map((r) => (
-                  <tr key={r._id} className="hover:bg-orange-50">
-                    {line(r).map((v, i) => <td key={i} className="px-3 py-2">{v ?? "—"}</td>)}
+                {!lines.length && <tr><td colSpan={headers.length} className="px-5 py-8 text-center text-slate-400">No students in this class yet.</td></tr>}
+                {lines.map((line, i) => (
+                  <tr key={rows[i]._id} className="hover:bg-orange-50">
+                    {line.map((v, j) => <td key={j} className="px-3 py-2">{v}</td>)}
                   </tr>
                 ))}
               </tbody>
