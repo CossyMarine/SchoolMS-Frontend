@@ -38,13 +38,21 @@ const NAV_ITEMS = [
   { key: "settings", label: "Settings", icon: "fa-gear" },
 ];
 
+// remembered so a reload (common on phones) returns to the same section
+const savedTab = () => {
+  const saved = sessionStorage.getItem("adminTab");
+  return NAV_ITEMS.some((n) => n.key === saved) ? saved : "overview";
+};
+
 export default function AdminDashboard() {
   const { user, logout } = useAuth();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(savedTab);
   const [classId, setClassId] = useState("");
   const [classes, setClasses] = useState([]);
   const [studentFocus, setStudentFocus] = useState(null);
   const [feeFocus, setFeeFocus] = useState(null);
+
+  useEffect(() => { sessionStorage.setItem("adminTab", tab); }, [tab]);
 
   useEffect(() => {
     API.get("/classes")
