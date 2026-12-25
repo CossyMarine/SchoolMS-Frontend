@@ -2,7 +2,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import { useAuth } from "../../../hooks/useAuth";
+import Select from "../../ui/Select";
 import LearnerRecordFields, { emptyRecords } from "./LearnerRecordFields";
+import { ForeignFields, MedicalFields, DocumentPicker, emptyForeign } from "./AdmissionExtraFields";
 
 const emptyGuardian = (primary = false) => ({
   name: "", relationship: "", phone: "", email: "", isPrimaryContact: primary, createLogin: false,
@@ -19,6 +22,8 @@ const inp =
   "w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:border-orange-500 disabled:bg-slate-100 disabled:text-slate-500";
 
 export default function StudentFormModal({ student, classes, schoolConfig, onClose, onSaved }) {
+  const { user } = useAuth();
+  const canMedical = user?.role === "admin" || !!user?.medicalAccess;
   const isEdit = !!student;
   const settings = schoolConfig?.admissionSettings || {};
   const genderMode = settings.genderMode || "askEachTime";
@@ -56,6 +61,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   );
   // null while an existing record is loading, so it can never be overwritten with blanks
   const [records, setRecords] = useState(isEdit ? null : emptyRecords());
+  const [medical, setMedical] = useState({});
+  const [files, setFiles] = useState([]);
 
   const [more, setMore] = useState(false);
   const [manualAdmission, setManualAdmission] = useState(false);
@@ -77,6 +84,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const ccStreams = streamNames(classes.find((c) => c._id === cc.classId));
   const primaryIndex = Math.max(0, guardians.findIndex((g) => g.isPrimaryContact));
   const effectiveGender = genderMode === "allMale" ? "male" : genderMode === "allFemale" ? "female" : gender;
+  const foreign = records?.foreign || emptyForeign();
 
   useEffect(() => {
     if (isEdit) return;
@@ -141,6 +149,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     setRecords(d.records || emptyRecords());
     setManualAdmission(!!d.manualAdmission);
     setManualNumber(d.manualNumber || "");
+    setMedical({});
+    setFiles([]);
   };
 
   const saveDraft = async () => {
@@ -156,7 +166,9 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
       const { draft } = res.data;
       setDrafts((prev) => [draft, ...prev.filter((x) => x._id !== draft._id)]);
       setDraftId(draft._id);
-      toast.success("Draft saved");
+      toast.success(files.length || Object.values(medical).some(Boolean)
+        ? "Draft saved without medical details and files"
+        : "Draft saved");
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to save draft");
     } finally {
@@ -193,6 +205,28 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     toast.error(msg);
   };
 
+  // runs after admission: a failure here warns but never undoes the admission
+  const saveExtras = async (id) => {
+    const attempt = async (label, task) => {
+      try {
+        await task();
+      } catch (err) {
+        toast.warn(`${label} not saved: ${err.response?.data?.message || "edit the learner to retry"}`);
+      }
+    };
+    await attempt("Official details", () => API.patch(`/students/${id}/records`, { records }));
+    if (foreign.isForeign) await attempt("Foreign details", () => API.put(`/students/${id}/foreign`, foreign));
+    if (canMedical && Object.values(medical).some(Boolean)) {
+      await attempt("Medical details", () => API.put(`/students/${id}/medical`, medical));
+    }
+    for (const { kind, file } of files) {
+      const data = new FormData();
+      data.append("kind", kind);
+      data.append("file", file);
+      await attempt(file.name, () => API.post(`/students/${id}/documents`, data, { timeout: 60000 }));
+    }
+  };
+
   const submit = async (confirmDuplicate = false) => {
     setError("");
     const name = fullName.trim().replace(/\s+/g, " ");
@@ -207,6 +241,10 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     if (!isEdit && streams.length > 0 && !stream) return fail("Select a stream");
     if (!guardians[primaryIndex]?.phone) return fail("Guardian phone number is required");
     if (!isEdit && manualAdmission && !manualNumber.trim()) return fail("Enter the admission number");
+    if (!isEdit && foreign.isForeign &&
+      !["countryOfOrigin", "nationality", "documentType", "documentNumber"].every((k) => foreign[k]?.trim())) {
+      return fail("Complete the required foreign student fields");
+    }
 
     setSaving(true);
     try {
@@ -247,13 +285,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
         warnings = res.data.warnings || [];
         created = res.data.student;
         toast.success(`Student admitted: ${created.admissionNumber}`);
-
-        // the learner already exists now, so a failure here must not look like a failed admission
-        try {
-          await API.patch(`/students/${created._id}/records`, { records });
-        } catch (err) {
-          toast.warn(`Official details not saved: ${err.response?.data?.message || "edit the learner to retry"}`);
-        }
+        await saveExtras(created._id);
         if (draftId) await API.delete(`/students/drafts/${draftId}`).catch(() => {});
       }
       warnings.forEach((w) => toast.warn(w));
@@ -292,14 +324,10 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     }
   };
 
-  const yearOptions = (
-    <>
-      <option value="">Select year…</option>
-      {academicYears.map((y) => (
-        <option key={y._id} value={y.year}>{y.year}</option>
-      ))}
-    </>
-  );
+  const yearOptions = [
+    <option key="none" value="">Select year…</option>,
+    ...academicYears.map((y) => <option key={y._id} value={y.year}>{y.year}</option>),
+  ];
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
@@ -313,12 +341,12 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
 
         <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-4">
           {!isEdit && drafts.length > 0 && (
-            <select value={draftId} onChange={(e) => loadDraft(e.target.value)} className={inp}>
+            <Select value={draftId} onChange={(e) => loadDraft(e.target.value)} className={inp}>
               <option value="">Resume a saved draft…</option>
               {drafts.map((d) => (
                 <option key={d._id} value={d._id}>{d.label} ({new Date(d.updatedAt).toLocaleDateString()})</option>
               ))}
-            </select>
+            </Select>
           )}
 
           <div>
@@ -333,9 +361,9 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
             </div>
             <div>
               <label className={lbl}>Admission year</label>
-              <select value={academicYear} onChange={(e) => { setAcademicYear(e.target.value); setYearTouched(true); }} className={inp}>
+              <Select value={academicYear} onChange={(e) => { setAcademicYear(e.target.value); setYearTouched(true); }} className={inp}>
                 {yearOptions}
-              </select>
+              </Select>
               {yearTouched && yearFor(admissionDate) && (
                 <button type="button" className="text-[10px] text-orange-600 mt-1"
                   onClick={() => { setYearTouched(false); setAcademicYear(yearFor(admissionDate)); }}>
@@ -350,11 +378,11 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
             <div>
               <label className={lbl}>Sex</label>
               {genderMode === "askEachTime" ? (
-                <select value={gender} onChange={(e) => setGender(e.target.value)} className={inp}>
+                <Select value={gender} onChange={(e) => setGender(e.target.value)} className={inp}>
                   <option value="">Select…</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
-                </select>
+                </Select>
               ) : (
                 <input disabled value={effectiveGender} className={`${inp} capitalize`} />
               )}
@@ -366,18 +394,18 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={lbl}>Class</label>
-                <select value={classId} onChange={(e) => { setClassId(e.target.value); setStream(""); }} className={inp}>
+                <Select value={classId} onChange={(e) => { setClassId(e.target.value); setStream(""); }} className={inp}>
                   <option value="">Select class…</option>
                   {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-                </select>
+                </Select>
               </div>
               {streams.length > 0 && (
                 <div>
                   <label className={lbl}>Stream</label>
-                  <select value={stream} onChange={(e) => setStream(e.target.value)} className={inp}>
+                  <Select value={stream} onChange={(e) => setStream(e.target.value)} className={inp}>
                     <option value="">Select stream…</option>
                     {streams.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  </Select>
                 </div>
               )}
             </div>
@@ -391,24 +419,24 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
               </div>
               {ccOpen && (
                 <div className="grid grid-cols-2 gap-2">
-                  <select value={cc.classId} onChange={(e) => setCc({ ...cc, classId: e.target.value, stream: "" })} className={inp}>
+                  <Select value={cc.classId} onChange={(e) => setCc({ ...cc, classId: e.target.value, stream: "" })} className={inp}>
                     <option value="">New class…</option>
                     {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-                  </select>
+                  </Select>
                   {ccStreams.length > 0 && (
-                    <select value={cc.stream} onChange={(e) => setCc({ ...cc, stream: e.target.value })} className={inp}>
+                    <Select value={cc.stream} onChange={(e) => setCc({ ...cc, stream: e.target.value })} className={inp}>
                       <option value="">New stream…</option>
                       {ccStreams.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
+                    </Select>
                   )}
-                  <select value={cc.action} onChange={(e) => setCc({ ...cc, action: e.target.value })} className={inp}>
+                  <Select value={cc.action} onChange={(e) => setCc({ ...cc, action: e.target.value })} className={inp}>
                     <option value="promoted">Promoted</option>
                     <option value="repeated">Repeated</option>
                     <option value="transferred">Transferred</option>
-                  </select>
-                  <select value={cc.year || currentYear} onChange={(e) => setCc({ ...cc, year: e.target.value })} className={inp}>
+                  </Select>
+                  <Select value={cc.year || currentYear} onChange={(e) => setCc({ ...cc, year: e.target.value })} className={inp}>
                     {yearOptions}
-                  </select>
+                  </Select>
                   <button type="button" onClick={changeClass} disabled={ccSaving}
                     className="col-span-2 bg-slate-800 text-white text-xs font-bold py-2 rounded-lg disabled:opacity-60">
                     {ccSaving ? "Saving…" : "Confirm class change"}
@@ -424,6 +452,10 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
               value={guardians[primaryIndex]?.phone || ""}
               onChange={(e) => updateGuardian(primaryIndex, "phone", e.target.value)} className={inp} />
           </div>
+
+          {!isEdit && (
+            <ForeignFields value={foreign} onChange={(next) => setRecords({ ...records, foreign: next })} />
+          )}
 
           <button type="button" onClick={() => setMore(!more)} className="text-xs font-semibold text-orange-600">
             {more ? "− Fewer details" : "+ More details"}
@@ -450,12 +482,12 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
               {dormMode === "multiple" && (
                 <div>
                   <label className={lbl}>Dorm</label>
-                  <select value={dormId} onChange={(e) => setDormId(e.target.value)} className={inp}>
+                  <Select value={dormId} onChange={(e) => setDormId(e.target.value)} className={inp}>
                     <option value="">No dorm (day scholar)</option>
                     {dorms
                       .filter((d) => d.genderRestriction === "any" || d.genderRestriction === effectiveGender)
                       .map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
-                  </select>
+                  </Select>
                 </div>
               )}
 
@@ -497,6 +529,9 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
               ) : (
                 <p className="text-xs text-slate-500">Official details not loaded.</p>
               )}
+
+              {!isEdit && canMedical && <MedicalFields value={medical} onChange={setMedical} />}
+              {!isEdit && <DocumentPicker files={files} onChange={setFiles} />}
             </div>
           )}
 
