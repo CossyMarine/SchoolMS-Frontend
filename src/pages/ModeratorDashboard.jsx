@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import DashboardShell from "../components/DashboardShell";
-import StudentsTable from "../components/admin/StudentsTable";
+import StudentsPage from "../components/admin/StudentsPage";
 import FeesTab from "../components/admin/FeesTab";
 import MessagesTab from "../components/admin/MessagesTab";
 import ModeratorAttendanceEntry from "../components/moderator/ModeratorAttendanceEntry";
@@ -11,7 +11,7 @@ import BookCatalog from "../components/library/BookCatalog";
 
 // Maps a permission key to the nav item + component shown when it's granted
 const MODULE_MAP = [
-  { key: "admissions", label: "Admissions", icon: "fa-user-graduate", component: <StudentsTable /> },
+  { key: "admissions", label: "Admissions", icon: "fa-user-graduate", component: <StudentsPage /> },
   { key: "fees", label: "Fees", icon: "fa-wallet", component: <FeesTab /> },
   { key: "messaging", label: "Messages", icon: "fa-paper-plane", component: <MessagesTab /> },
   { key: "attendance", label: "Attendance", icon: "fa-user-check", component: <ModeratorAttendanceEntry /> },
