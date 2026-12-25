@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import MoreFields from "./MoreFields";
 
 const btn = "text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40";
 const btnO = "text-xs font-bold px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-40";
@@ -10,6 +11,8 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 const age = (d) => (d ? Math.floor((Date.now() - new Date(d)) / (365.25 * 864e5)) : "");
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
 const kes = (n) => (n === "" || n == null ? "" : Math.round(n).toLocaleString("en-KE"));
+const primary = (s) => s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0];
+const second = (s) => s.guardians?.find((g) => g !== primary(s));
 
 // Mirrors the server's columns so the preview shows exactly what the file will contain.
 const COLS = [
@@ -26,12 +29,12 @@ const COLS = [
   ["Admission Date", "admission", (s) => iso(s.admissionDate)],
   ["Enrolled Year", "admission", (s) => s.enrolledAcademicYear || ""],
   ["Role / Title", "admission", (s) => s.displayRole || ""],
-  ["Guardian Name", "guardians", (s) => (s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0])?.name || ""],
-  ["Guardian Relationship", "guardians", (s) => (s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0])?.relationship || ""],
-  ["Guardian Phone", "guardians", (s) => (s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0])?.phone || ""],
-  ["Guardian Email", "guardians", (s) => (s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0])?.email || ""],
-  ["Guardian 2 Name", "guardians", (s) => { const p = s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0]; return s.guardians?.find((g) => g !== p)?.name || ""; }],
-  ["Guardian 2 Phone", "guardians", (s) => { const p = s.guardians?.find((g) => g.isPrimaryContact) || s.guardians?.[0]; return s.guardians?.find((g) => g !== p)?.phone || ""; }],
+  ["Guardian Name", "guardians", (s) => primary(s)?.name || ""],
+  ["Guardian Relationship", "guardians", (s) => primary(s)?.relationship || ""],
+  ["Guardian Phone", "guardians", (s) => primary(s)?.phone || ""],
+  ["Guardian Email", "guardians", (s) => primary(s)?.email || ""],
+  ["Guardian 2 Name", "guardians", (s) => second(s)?.name || ""],
+  ["Guardian 2 Phone", "guardians", (s) => second(s)?.phone || ""],
   ["Fee Billed", "fees", (s) => kes(s.fees?.hasInvoice ? s.fees.billed : "")],
   ["Fee Paid", "fees", (s) => kes(s.fees?.hasInvoice ? s.fees.paid : "")],
   ["Fee Balance", "fees", (s) => kes(s.fees?.hasInvoice ? s.fees.balance : "")],
@@ -49,6 +52,7 @@ export default function StudentExportModal({ filters, sample, matching, onClose 
   const [scope, setScope] = useState("view"); // view | all
   const [groups, setGroups] = useState({ guardians: true, admission: false, fees: false });
   const [busy, setBusy] = useState(false);
+  const [fields, setFields] = useState([]);
 
   const filtered = Boolean(filters.search || filters.classId || filters.fee || filters.status !== "active");
   const cols = useMemo(() => COLS.filter(([, g]) => g === "base" || groups[g]), [groups]);
@@ -62,6 +66,7 @@ export default function StudentExportModal({ filters, sample, matching, onClose 
       if (filters.fee) p.fee = filters.fee;
       p.status = filters.status || "active";
     }
+    if (fields.length) p.fields = fields.join(",");
     return p;
   };
 
@@ -141,8 +146,12 @@ export default function StudentExportModal({ filters, sample, matching, onClose 
             </div>
           </div>
 
+          <MoreFields value={fields} onChange={setFields} />
+
           <div>
-            <p className="text-[11px] font-bold uppercase text-slate-500 mb-2">Preview · {cols.length} columns</p>
+            <p className="text-[11px] font-bold uppercase text-slate-500 mb-2">
+              Preview · {cols.length} columns{fields.length > 0 && ` + up to ${fields.length} more in the file`}
+            </p>
             <div className="rounded-xl border border-slate-200 overflow-x-auto">
               <table className="w-full text-left whitespace-nowrap">
                 <thead className="bg-slate-50 text-slate-500 uppercase text-[10px]">
@@ -159,7 +168,7 @@ export default function StudentExportModal({ filters, sample, matching, onClose 
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1.5">Headings match the import template, so an exported file can be imported again.</p>
+            <p className="text-[11px] text-slate-400 mt-1.5">To import extra details again, choose the same fields under More details on the import screen.</p>
           </div>
         </div>
 
