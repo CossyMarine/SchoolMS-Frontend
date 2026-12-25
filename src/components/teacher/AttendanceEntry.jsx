@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import { downloadCSV } from "../../utils/csv";
+import ExportPreview from "../ExportPreview";
 
 const STATUSES = ["present", "absent", "late", "excused"];
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
+const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function AttendanceEntry({ classTeacherOf }) {
   const [date, setDate] = useState(today);
@@ -36,25 +37,16 @@ export default function AttendanceEntry({ classTeacherOf }) {
     return () => { alive = false; };
   }, [classId, stream, date]);
 
-  if (!classId) {
-    return <p className="text-sm text-gray-400">You are not assigned as a class teacher for any class.</p>;
-  }
+  if (!classId) return <p className="text-sm text-gray-400">You are not assigned as a class teacher for any class.</p>;
 
   const count = (status) => students.filter((s) => statuses[s._id] === status).length;
   const allPresent = () => setStatuses(Object.fromEntries(students.map((s) => [s._id, "present"])));
-  const exportCSV = () =>
-    downloadCSV(`attendance-${date}.csv`, [
-      ["Adm", "Student", "Status"],
-      ...students.map((s) => [s.admissionNumber, `${s.firstName} ${s.lastName}`, statuses[s._id]]),
-    ]);
 
   const save = async () => {
     setSaving(true);
     try {
       await API.post("/attendance", {
-        classId,
-        stream,
-        date,
+        classId, stream, date,
         records: students.map((s) => ({ studentId: s._id, status: statuses[s._id] })),
       });
       setRecorded(true);
@@ -69,30 +61,28 @@ export default function AttendanceEntry({ classTeacherOf }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="date"
-          value={date}
-          max={today()}
-          disabled={saving}
-          onChange={(e) => setDate(e.target.value)}
-          className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
-        />
-        <button onClick={allPresent} className="border border-gray-300 bg-white text-xs font-semibold px-3 py-2 rounded-lg">
-          Mark all present
-        </button>
-        <button
-          onClick={exportCSV}
+        <input type="date" value={date} max={today()} disabled={saving} onChange={(e) => setDate(e.target.value)}
+          className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        <button onClick={allPresent} className="border border-gray-300 bg-white text-xs font-semibold px-3 py-2 rounded-lg">Mark all present</button>
+        <ExportPreview
+          title={`${classTeacherOf?.class?.name || "Class"} ${stream || ""} attendance, ${date}`.replace(/\s+/g, " ")}
+          columns={["Adm No", "Student Name", "Status"]}
+          rows={students.map((s) => [s.admissionNumber, `${s.firstName} ${s.lastName}`, title(statuses[s._id] || "present")])}
           disabled={!recorded}
-          className="border border-gray-300 bg-white disabled:opacity-50 text-xs font-semibold px-3 py-2 rounded-lg"
-        >
-          Export CSV
-        </button>
+        />
         <span className={`text-xs font-semibold ${recorded ? "text-green-600" : "text-gray-500"}`}>
           {recorded ? "Register saved for this date" : "Not saved yet"}
         </span>
       </div>
 
-      <p className="text-xs text-gray-500 capitalize">{STATUSES.map((s) => `${s}: ${count(s)}`).join(" · ")}</p>
+      <div className="grid grid-cols-4 gap-2">
+        {STATUSES.map((s) => (
+          <div key={s} className="bg-white border border-gray-200 rounded-xl p-3 text-center">
+            <p className="text-[10px] uppercase text-gray-500">{s}</p>
+            <p className="text-xl font-bold">{count(s)}</p>
+          </div>
+        ))}
+      </div>
 
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm divide-y divide-gray-100">
         {students.map((s) => (
@@ -100,13 +90,8 @@ export default function AttendanceEntry({ classTeacherOf }) {
             <span className="text-sm font-medium text-gray-900">{s.firstName} {s.lastName}</span>
             <div className="flex gap-1">
               {STATUSES.map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setStatuses((p) => ({ ...p, [s._id]: status }))}
-                  className={`text-xs px-2.5 py-1 rounded capitalize ${
-                    statuses[s._id] === status ? "bg-brand-orange text-white" : "bg-gray-100 text-gray-600"
-                  }`}
-                >
+                <button key={status} onClick={() => setStatuses((p) => ({ ...p, [s._id]: status }))}
+                  className={`text-xs px-2.5 py-1 rounded capitalize ${statuses[s._id] === status ? "bg-brand-orange text-white" : "bg-gray-100 text-gray-600"}`}>
                   {status}
                 </button>
               ))}
@@ -115,11 +100,8 @@ export default function AttendanceEntry({ classTeacherOf }) {
         ))}
       </div>
 
-      <button
-        onClick={save}
-        disabled={saving || students.length === 0}
-        className="bg-brand-orange hover:bg-brand-orange-hover disabled:opacity-60 text-white text-sm font-semibold px-5 py-2 rounded-lg"
-      >
+      <button onClick={save} disabled={saving || !students.length}
+        className="bg-brand-orange hover:bg-brand-orange-hover disabled:opacity-60 text-white text-sm font-semibold px-5 py-2 rounded-lg">
         {saving ? "Saving…" : recorded ? "Update Attendance" : "Save Attendance"}
       </button>
     </div>
