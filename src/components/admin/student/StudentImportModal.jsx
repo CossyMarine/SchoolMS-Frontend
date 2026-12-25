@@ -2,6 +2,7 @@
 import { Fragment, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import MoreFields from "./MoreFields";
 
 const PAGE = 25;
 const MAX_MB = 5;
@@ -53,14 +54,39 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
   const [expanded, setExpanded] = useState(null);
   const [bulk, setBulk] = useState({ className: "", stream: "" });
   const [confirming, setConfirming] = useState(false);
+  const [extra, setExtra] = useState([]);
+  const [report, setReport] = useState(null);
   const fileRef = useRef(null);
+  const updateRef = useRef(null);
+  const source = useRef(null);
 
-  const reset = () => { setData(null); setResult(null); setDirty(false); setPicked({}); setFilter("all"); setQ(""); setPage(1); };
+  const reset = () => { setData(null); setResult(null); setReport(null); setDirty(false); setPicked({}); setFilter("all"); setQ(""); setPage(1); };
 
   const run = async (name, work, fallback) => {
     setBusy(name);
     try { await work(); } catch (err) { toast.error(errText(err, fallback)); } finally { setBusy(""); }
   };
+
+  // handles its own errors, so a failure here never reads as a failed student import
+  const applyDetails = async (file, map) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("fields", extra.join(","));
+    if (map) form.append("map", JSON.stringify(map));
+    try {
+      const res = await API.post("/students/import/details", form, { timeout: 300000 });
+      setReport(res.data);
+      toast.success(`Details added for ${res.data.updated} learner(s)`);
+      if (!map) onImported?.();
+    } catch (err) {
+      toast.error(errText(err, "Details were not imported"));
+    }
+  };
+
+  const headers = () => run("headers", async () => {
+    const res = await API.get("/students/import/details/template", { params: { fields: extra.join(",") }, responseType: "blob" });
+    saveBlob(res.data, "students-with-details.csv");
+  }, "Couldn't download the file");
 
   const template = () => run("template", async () => {
     const res = await API.get("/students/import/template", { responseType: "blob", timeout: 60000 });
@@ -76,6 +102,7 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
       form.append("file", file);
       const res = await API.post("/students/import/validate", form, { timeout: 120000 });
       reset();
+      source.current = file;
       setData(res.data);
     }, "Couldn't read that file");
   };
@@ -99,6 +126,9 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
       { rows: data.rows.map(strip), skipInvalid: true, fileName: data.fileName }, { timeout: 300000 });
     setConfirming(false);
     setResult(res.data);
+    if (extra.length) {
+      await applyDetails(source.current, Object.fromEntries(res.data.created.map((c) => [c.row, c.admissionNumber])));
+    }
     onImported?.();
   }, "Import failed. Nothing was saved");
 
@@ -147,6 +177,32 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
             </div>
           )}
 
+          {!result && <MoreFields value={extra} onChange={setExtra} />}
+
+          {!data && !result && extra.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <button className={btn} disabled={!!busy} onClick={headers}>Download file with these columns</button>
+              <button className={btnO} disabled={!!busy} onClick={() => updateRef.current?.click()}>
+                {busy === "details" ? "Adding…" : "Add details to existing learners"}
+              </button>
+              <input ref={updateRef} type="file" accept=".xlsx,.csv" className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) run("details", () => applyDetails(file), "Details were not imported");
+                }} />
+            </div>
+          )}
+
+          {report && (
+            <div className="border border-slate-200 rounded-xl p-3">
+              <p className="font-bold">Details added for {report.updated} learner(s)</p>
+              {report.errors.map((e) => (
+                <p key={e.row} className="text-red-600">Row {e.row} ({e.admissionNumber}): {e.message}</p>
+              ))}
+            </div>
+          )}
+
           {data && !result && (
             <>
               <div className="flex flex-wrap items-center gap-2">
@@ -165,7 +221,12 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
               {summary.capacityWarnings.map((w) => (
                 <p key={w.name} className="bg-amber-50 text-amber-800 rounded-lg p-3"><b>{w.name}</b> would reach {w.current + w.incoming} students (capacity {w.capacity}).</p>
               ))}
-              {data.headers?.ignored.length > 0 && <p className="text-slate-500">Columns not used: {data.headers.ignored.join(", ")}</p>}
+              {data.headers?.ignored.length > 0 && (
+                <p className="text-slate-500">
+                  {extra.length ? "Columns not in the main import (chosen details are added afterwards): " : "Columns not used: "}
+                  {data.headers.ignored.join(", ")}
+                </p>
+              )}
 
               <div className="border border-slate-200 rounded-2xl p-3 space-y-2">
                 <p className="font-bold text-sm">Set class and stream for {chosen ? `${chosen} selected rows` : "all rows"}</p>
@@ -270,8 +331,9 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
                 ))}
               </div>
               {result.skipped > 0 && <p className="text-red-600">{result.skipped} rows with errors were skipped.</p>}
-              <button className={`${btn} mr-2`} onClick={reset}>Import another file</button>
-              <button className={btnO} onClick={onClose}>Done</button>
+              {busy === "commit" && <p className="text-slate-500">Adding the extra details…</p>}
+              <button className={`${btn} mr-2`} disabled={!!busy} onClick={reset}>Import another file</button>
+              <button className={btnO} disabled={!!busy} onClick={onClose}>Done</button>
             </div>
           )}
         </div>
