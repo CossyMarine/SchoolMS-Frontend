@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import { downloadCSV } from "../../utils/csv";
+import ExportPreview from "../ExportPreview";
 import { Chip } from "../admin/exams/examKit";
 
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -78,12 +78,6 @@ export default function ClassRoster({ assignments, classTeacherOf, initialIndex 
     .filter((s) => `${s.name} ${s.admissionNumber}`.toLowerCase().includes(q.toLowerCase()))
     .sort((x, y) => (x.position ?? 9999) - (y.position ?? 9999));
 
-  const exportCSV = () =>
-    downloadCSV(`${a.class.name}-${a.subject?.name}.csv`, [
-      ["Position", "Adm", "Student", ...comps.map((c) => c.name), "Total", "Grade"],
-      ...rows.map((s) => [s.position ?? "", s.admissionNumber, s.name, ...comps.map((c) => score(s, c)), s.total ?? status(s), s.total === null ? "" : s.result.grade]),
-    ]);
-
   return (
     <div className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
@@ -129,9 +123,15 @@ export default function ClassRoster({ assignments, classTeacherOf, initialIndex 
           <div className="flex flex-wrap gap-2">
             {data?.exams.map((e) => <Chip key={e._id} on={e._id === data.exam?._id} onClick={() => setExamId(e._id)}>{e.name} · {e.term}</Chip>)}
           </div>
-          <div className="flex gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or adm no" className="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-2 text-xs" />
-            <Chip disabled={!rows.length} onClick={exportCSV}>Export CSV</Chip>
+          <div className="flex flex-wrap gap-2">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or adm no" className="flex-1 min-w-[10rem] border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+            <ExportPreview
+              title={`${a?.class?.name || ""} ${a?.stream || ""} ${a?.subject?.name || ""} ${data?.exam?.name || "class list"}`.replace(/\s+/g, " ")}
+              year={data?.exam?.academicYear}
+              columns={["Position", "Adm No", "Student Name", ...comps.map((c) => c.name), "Total", "Grade"]}
+              rows={rows.map((s) => [s.position ?? "—", s.admissionNumber, s.name, ...comps.map((c) => score(s, c)),
+                s.total ?? (data.exam ? status(s) : "—"), s.total === null ? "—" : s.result.grade])}
+            />
           </div>
         </div>
         <div className="overflow-x-auto">
