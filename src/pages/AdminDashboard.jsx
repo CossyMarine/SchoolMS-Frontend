@@ -4,7 +4,7 @@ import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
 import OverviewTab from "../components/admin/overview/OverviewTab";
 import OverviewToolbar from "../components/admin/overview/OverviewToolbar";
-import StudentsTable from "../components/admin/StudentsTable";
+import StudentsPage from "../components/admin/StudentsPage";
 import FeesTab from "../components/admin/FeesTab";
 import StaffTab from "../components/admin/StaffTab";
 import ClassesTab from "../components/admin/ClassesTab";
@@ -82,7 +82,7 @@ export default function AdminDashboard() {
         <OverviewTab classId={classId} onNavigate={setTab} onOpenStudent={openStudent} onOpenFees={openFees} />
       )}
       {tab === "students" && (
-        <StudentsTable focusStudentId={studentFocus} onFocusHandled={() => setStudentFocus(null)} onOpenFees={openFees} />
+        <StudentsPage focusStudentId={studentFocus} onFocusHandled={() => setStudentFocus(null)} onOpenFees={openFees} />
       )}
       {tab === "fees" && <FeesTab focusStudentId={feeFocus} onFocusHandled={() => setFeeFocus(null)} />}
       {tab === "staff" && <StaffTab />}
