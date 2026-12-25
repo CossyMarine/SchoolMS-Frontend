@@ -1,6 +1,7 @@
 // src/components/admin/student/StudentProfileModal.jsx
 import { useEffect, useState } from "react";
 import API from "../../../api/axios";
+import LearnerRecordSummary from "./LearnerRecordSummary";
 
 const kes = (n) => `KES ${Math.round(n || 0).toLocaleString()}`;
 const fmtDate = (d) =>
@@ -183,6 +184,8 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
               <Row k="Admitted">{fmtDate(s.admissionDate)}</Row>
               {s.displayRole && <Row k="Display role">{s.displayRole}</Row>}
             </Section>
+
+            <LearnerRecordSummary studentId={s._id} />
 
             <PortalLogin key={s._id} student={s} />
 
