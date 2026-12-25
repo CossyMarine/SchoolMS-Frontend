@@ -2,13 +2,14 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import Select from "../ui/Select";
+import ExportPreview from "../ExportPreview";
 
 const field = "px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs";
 const TONE = { high: "border-l-red-500 bg-red-50", medium: "border-l-amber-400 bg-white", low: "border-l-slate-200 bg-white" };
 const nice = (s = "") => s.charAt(0) + s.slice(1).replace(/_/g, " ").toLowerCase();
 const show = (v) => (v && typeof v === "object" ? JSON.stringify(v) : String(v ?? "—"));
 const EMPTY = { q: "", student: "", actor: "", risk: "", from: "", to: "" };
+const on = "!border-orange-500 !bg-orange-50";
 
 export default function AuditTrail({ scope }) {
   const url = scope === "fees" ? "/fees/audit-logs" : "/settings/audit-logs";
@@ -16,7 +17,10 @@ export default function AuditTrail({ scope }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);
-  const set = (k) => (e) => { setF((x) => ({ ...x, [k]: e.target.value })); setPage(1); };
+  const [exportRows, setExportRows] = useState(null);
+  const [preparing, setPreparing] = useState(false);
+  const patch = (change) => { setF((x) => ({ ...x, ...change })); setPage(1); };
+  const set = (k) => (e) => patch({ [k]: e.target.value });
   const params = { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), hideLogins: "1" };
   const query = JSON.stringify(params);
 
@@ -30,18 +34,17 @@ export default function AuditTrail({ scope }) {
     return () => { alive = false; clearTimeout(t); };
   }, [url, query, page]);
 
-  const exportCsv = async () => {
+  useEffect(() => { setExportRows(null); }, [url, query]);
+
+  const prepare = async () => {
+    setPreparing(true);
     try {
       const r = await API.get(url, { params: { ...params, limit: 500 } });
-      const cell = (v) => `"${String(v ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-      const rows = [["When", "Who", "Action", "Risk", "Student", "Amount", "Reason"], ...r.data.logs.map((l) => [new Date(l.at).toLocaleString(), l.actorName, nice(l.action), l.risk, l.student, l.amount, l.reason])];
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([rows.map((x) => x.map(cell).join(",")).join("\n")], { type: "text/csv" }));
-      a.download = "audit-log.csv";
-      a.click();
-      URL.revokeObjectURL(a.href);
+      setExportRows(r.data.logs.map((l) => [new Date(l.at).toLocaleString("en-GB"), l.actorName || "—", nice(l.action), l.risk, l.student || "—", l.amount ?? "—", l.reason || "—"]));
     } catch {
-      toast.error("Export failed");
+      toast.error("Couldn't prepare the download");
+    } finally {
+      setPreparing(false);
     }
   };
 
@@ -49,19 +52,24 @@ export default function AuditTrail({ scope }) {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         {[["", "All"], ["high", "🔴 High risk"], ["medium", "🟠 Medium"], ["low", "⚪ Low"]].map(([k, l]) => (
-          <button type="button" key={k} onClick={() => { setF((x) => ({ ...x, risk: k })); setPage(1); }} className={`${field} font-semibold ${f.risk === k ? "!border-orange-500 !bg-orange-50" : ""}`}>{l}</button>
+          <button type="button" key={k} onClick={() => patch({ risk: k })} className={`${field} font-semibold ${f.risk === k ? on : ""}`}>{l}</button>
         ))}
-        <button type="button" onClick={exportCsv} className={`${field} ml-auto`}>Export CSV</button>
+        <span className="ml-auto">
+          {exportRows
+            ? <ExportPreview title="Audit log" columns={["When", "Who", "Action", "Risk", "Student", "Amount", "Reason"]} rows={exportRows} />
+            : <button type="button" onClick={prepare} disabled={preparing} className={field}>{preparing ? "Preparing…" : "Prepare download"}</button>}
+        </span>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <input value={f.q} onChange={set("q")} placeholder="Action or staff" className={field} />
         <input value={f.student} onChange={set("student")} placeholder="Student or adm. no." className={field} />
-        <Select value={f.actor} onChange={set("actor")} className={field}>
-          <option value="">All staff</option>
-          {(data?.actors || []).map((n) => <option key={n} value={n}>{n}</option>)}
-        </Select>
         <input type="date" aria-label="From" value={f.from} onChange={set("from")} className={field} />
         <input type="date" aria-label="To" value={f.to} onChange={set("to")} className={field} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {["", ...(data?.actors || [])].map((name) => (
+          <button type="button" key={name} onClick={() => patch({ actor: name })} className={`${field} ${f.actor === name ? on : ""}`}>{name || "All staff"}</button>
+        ))}
       </div>
 
       {!data && <p className="p-6 text-center text-xs text-slate-400">Loading…</p>}
