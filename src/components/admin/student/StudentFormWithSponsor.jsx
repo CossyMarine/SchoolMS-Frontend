@@ -1,11 +1,13 @@
-// src/components/admin/student/StudentFormWithSponsor.jsx — admission form, then the sponsor step
+// src/components/admin/student/StudentFormWithSponsor.jsx — admission form, extras, sponsor step
 import { useRef, useState } from "react";
 import API from "../../../api/axios";
 import StudentFormModal from "./StudentFormModal";
+import LearnerExtrasModal from "./LearnerExtrasModal";
 import { AssignSponsorModal } from "../fees/SponsorModal";
 
 export default function StudentFormWithSponsor(props) {
   const [step, setStep] = useState(null); // { student, sponsors }
+  const [extras, setExtras] = useState(false);
   const admitted = useRef(false);
 
   const saved = async (created) => {
@@ -27,5 +29,17 @@ export default function StudentFormWithSponsor(props) {
   };
 
   if (step) return <AssignSponsorModal student={step.student} sponsors={step.sponsors} onClose={finish} onSaved={() => {}} />;
-  return <StudentFormModal {...props} onSaved={saved} onClose={() => !admitted.current && props.onClose()} />;
+
+  return (
+    <>
+      <StudentFormModal {...props} onSaved={saved} onClose={() => !admitted.current && props.onClose()} />
+      {props.student && (
+        <button type="button" onClick={() => setExtras(true)}
+          className="fixed bottom-4 left-4 z-[55] px-4 py-2 text-xs font-bold bg-slate-800 text-white rounded-full shadow-lg">
+          Health, documents &amp; nationality
+        </button>
+      )}
+      {extras && <LearnerExtrasModal student={props.student} onClose={() => setExtras(false)} />}
+    </>
+  );
 }
