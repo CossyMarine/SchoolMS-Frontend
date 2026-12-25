@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import { downloadCSV } from "../../utils/csv";
-
-const input = "border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white";
+import ExportPreview from "../ExportPreview";
+import { Chip } from "../admin/exams/examKit";
 
 export default function FeeArrears() {
   const [students, setStudents] = useState(null);
@@ -26,18 +25,14 @@ export default function FeeArrears() {
   const rows = students
     .filter((s) => filter === "all" || (filter === "owing" ? s.balance > 0 : s.balance <= 0))
     .sort((a, b) => b.balance - a.balance);
-  const exportRows = () =>
-    downloadCSV("fee-arrears.csv", [["Adm", "Student", "Balance"], ...rows.map((s) => [s.admissionNumber, s.name, s.balance])]);
 
   const remind = async (studentIds, who) => {
     if (!window.confirm(`Send a fee reminder to ${who}?`)) return;
     setSending(true);
     try {
       const { data } = await API.post("/teachers/my-class/reminders", { studentIds }, { timeout: 60000 });
-      toast.info(
-        `SMS sent ${data.sent}, failed ${data.failed}, no phone ${data.noPhone} · in-app ${data.inApp}` +
-          (data.skipped ? ` · ${data.skipped} skipped (reminded today)` : "")
-      );
+      toast.info(`SMS sent ${data.sent}, failed ${data.failed}, no phone ${data.noPhone} · in-app ${data.inApp}` +
+        (data.skipped ? ` · ${data.skipped} skipped (reminded today)` : ""));
     } catch (err) {
       toast.error(err.response?.data?.message || "Couldn't send reminders");
     } finally {
@@ -47,19 +42,15 @@ export default function FeeArrears() {
 
   return (
     <div className="space-y-4">
+      <p className="text-sm font-bold">{owing.length} owing · KES {owed.toLocaleString()}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-bold flex-1">{owing.length} owing · KES {owed.toLocaleString()}</p>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} className={input}>
-          <option value="all">All students</option>
-          <option value="owing">Owing only</option>
-          <option value="clear">Cleared</option>
-        </select>
-        <button onClick={exportRows} className={`${input} font-semibold`}>Export CSV</button>
-        <button
-          onClick={() => remind(undefined, "all owing parents")}
-          disabled={sending || !owing.length}
-          className="bg-orange-500 disabled:opacity-50 text-white text-xs font-bold px-3 py-2 rounded-lg"
-        >
+        {[["all", "All students"], ["owing", "Owing only"], ["clear", "Cleared"]].map(([key, label]) => (
+          <Chip key={key} on={filter === key} onClick={() => setFilter(key)}>{label}</Chip>
+        ))}
+        <ExportPreview title="Class fee balances" columns={["Adm No", "Student Name", "Balance (KES)"]}
+          rows={rows.map((s) => [s.admissionNumber, s.name, s.balance])} />
+        <button onClick={() => remind(undefined, "all owing parents")} disabled={sending || !owing.length}
+          className="bg-orange-500 disabled:opacity-50 text-white text-xs font-bold px-3 py-2 rounded-lg">
           {sending ? "Sending…" : "Remind all"}
         </button>
       </div>
@@ -71,9 +62,7 @@ export default function FeeArrears() {
               {s.balance > 0 ? `KES ${s.balance.toLocaleString()}` : "Cleared"}
             </span>
             {s.balance > 0 && (
-              <button onClick={() => remind([s.id], `${s.name}'s parent`)} disabled={sending} className="text-orange-600 font-semibold">
-                Remind
-              </button>
+              <button onClick={() => remind([s.id], `${s.name}’s parent`)} disabled={sending} className="text-orange-600 font-semibold">Remind</button>
             )}
           </div>
         ))}
