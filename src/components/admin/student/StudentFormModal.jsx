@@ -446,11 +446,34 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
             </div>
           )}
 
-          <div>
-            <label className={lbl}>Parent / guardian phone</label>
-            <input type="tel" required placeholder="0712 345 678 or +countrycode…"
-              value={guardians[primaryIndex]?.phone || ""}
-              onChange={(e) => updateGuardian(primaryIndex, "phone", e.target.value)} className={inp} />
+          <div className="space-y-3">
+            <label className={lbl}>Parents / guardians</label>
+            {guardians.map((g, i) => (
+              <div key={i} className="bg-slate-50 border border-slate-200 rounded-lg p-3 grid grid-cols-2 gap-2">
+                <input placeholder="Full name" value={g.name} onChange={(e) => updateGuardian(i, "name", e.target.value)} className={inp} />
+                <input placeholder="Relationship" value={g.relationship} onChange={(e) => updateGuardian(i, "relationship", e.target.value)} className={inp} />
+                <input type="tel" required={i === primaryIndex} placeholder="0712345678, or + country code" value={g.phone || ""}
+                  onChange={(e) => updateGuardian(i, "phone", e.target.value)} className={`${inp} col-span-2 sm:col-span-1`} />
+                <input type="email" placeholder="Email (optional)" value={g.email || ""}
+                  onChange={(e) => updateGuardian(i, "email", e.target.value)} className={`${inp} col-span-2 sm:col-span-1`} />
+                <label className="flex items-center gap-1.5 text-[10px]">
+                  <input type="radio" name="primary" checked={i === primaryIndex} onChange={() => setPrimary(i)} />
+                  Primary contact
+                </label>
+                <label className="flex items-center gap-1.5 text-[10px]">
+                  <input type="checkbox" checked={!!g.createLogin} onChange={(e) => updateGuardian(i, "createLogin", e.target.checked)} />
+                  Create parent login
+                </label>
+                {guardians.length > 1 && (
+                  <button type="button" onClick={() => removeGuardian(i)} className="col-span-2 text-[10px] text-red-600 text-right">
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+            <button type="button" onClick={() => setGuardians([...guardians, emptyGuardian()])} className="text-[11px] font-semibold text-orange-600">
+              + Add guardian
+            </button>
           </div>
 
           {!isEdit && (
@@ -494,34 +517,6 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
               <div>
                 <label className={lbl}>Display role (optional)</label>
                 <input value={displayRole} onChange={(e) => setDisplayRole(e.target.value)} placeholder="e.g. Class President" className={inp} />
-              </div>
-
-              <div className="space-y-3">
-                <label className={lbl}>Parents / guardians</label>
-                {guardians.map((g, i) => (
-                  <div key={i} className="bg-slate-50 border border-slate-200 rounded-lg p-3 grid grid-cols-2 gap-2">
-                    <input placeholder="Full name" value={g.name} onChange={(e) => updateGuardian(i, "name", e.target.value)} className={inp} />
-                    <input placeholder="Relationship" value={g.relationship} onChange={(e) => updateGuardian(i, "relationship", e.target.value)} className={inp} />
-                    <input type="tel" placeholder="Phone" value={g.phone || ""} onChange={(e) => updateGuardian(i, "phone", e.target.value)} className={inp} />
-                    <input type="email" placeholder="Email (optional)" value={g.email || ""} onChange={(e) => updateGuardian(i, "email", e.target.value)} className={inp} />
-                    <label className="flex items-center gap-1.5 text-[10px]">
-                      <input type="radio" name="primary" checked={i === primaryIndex} onChange={() => setPrimary(i)} />
-                      Primary contact
-                    </label>
-                    <label className="flex items-center gap-1.5 text-[10px]">
-                      <input type="checkbox" checked={!!g.createLogin} onChange={(e) => updateGuardian(i, "createLogin", e.target.checked)} />
-                      Create parent login
-                    </label>
-                    {guardians.length > 1 && (
-                      <button type="button" onClick={() => removeGuardian(i)} className="col-span-2 text-[10px] text-red-600 text-right">
-                        Remove
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <button type="button" onClick={() => setGuardians([...guardians, emptyGuardian()])} className="text-[11px] font-semibold text-orange-600">
-                  + Add guardian
-                </button>
               </div>
 
               {records ? (
