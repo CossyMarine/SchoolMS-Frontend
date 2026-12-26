@@ -1,8 +1,7 @@
-// src/components/admin/overview/shared.jsx
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
-export const card = "bg-white rounded-xl border border-slate-200";
-export const tooltipStyle = { borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 12 };
+export const card = "bg-white/95 rounded-2xl border border-[#EFE4DA] shadow-[0_8px_24px_-14px_rgba(194,65,12,0.18)]";
+export const tooltipStyle = { borderRadius: 8, border: "1px solid #EFE4DA", fontSize: 12 };
 export const kes = (n) => `KES ${Math.round(n || 0).toLocaleString()}`;
 export const compact = (n) => {
   n = Math.round(n || 0);
@@ -26,7 +25,7 @@ export const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function Bar2({ pct, color = "bg-orange-500" }) {
   return (
-    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden w-full">
+    <div className="h-1.5 bg-orange-50 rounded-full overflow-hidden w-full">
       <div className={`h-full ${color}`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
     </div>
   );
@@ -41,26 +40,15 @@ export function RateBar({ pct, color }) {
   );
 }
 
-const TONES = {
-  orange: ["bg-orange-50 text-orange-600", "bg-orange-400"],
-  red: ["bg-red-50 text-red-600", "bg-red-500"],
-  green: ["bg-emerald-50 text-emerald-600", "bg-emerald-500"],
-  blue: ["bg-blue-50 text-blue-600", "bg-blue-500"],
-};
-
-export function Kpi({ label, value, hint, icon, tone = "orange", bar }) {
-  const [iconCls, barCls] = TONES[tone];
+export function Kpi({ label, value, hint, icon }) {
   return (
-    <div className={`${card} p-4`}>
-      <div className="flex items-start justify-between">
-        <p className="text-[11px] font-semibold text-slate-500 uppercase">{label}</p>
-        <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconCls}`}>
-          <i className={`fa-solid ${icon}`} />
-        </div>
+    <div className={`${card} p-5`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-bold text-stone-400 uppercase tracking-wider">{label}</p>
+        <i className={`fa-solid ${icon} text-orange-600 text-sm`} />
       </div>
-      <h3 className="text-2xl font-bold mt-1">{value}</h3>
-      {hint && <p className="text-xs text-slate-500 mt-0.5">{hint}</p>}
-      {bar !== undefined && <div className="mt-3"><Bar2 pct={bar} color={barCls} /></div>}
+      <p className="text-2xl lg:text-3xl font-extrabold tracking-tight mt-2">{value}</p>
+      <p className="text-xs font-semibold text-orange-700 mt-1">{hint}</p>
     </div>
   );
 }
@@ -68,7 +56,7 @@ export function Kpi({ label, value, hint, icon, tone = "orange", bar }) {
 export function ChartCard({ title, sub, className = "", children, empty }) {
   return (
     <div className={`${card} p-5 ${className}`}>
-      <h3 className="font-bold text-sm">{title}</h3>
+      <h3 className="font-extrabold text-sm">{title}</h3>
       {sub && <p className="text-xs text-slate-500">{sub}</p>}
       <div className="h-56 mt-3">
         {empty ? (
@@ -85,7 +73,7 @@ export function Donut({ data, colors }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="85%" paddingAngle={2} stroke="#fff">
+        <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="85%" paddingAngle={2} cornerRadius={6} stroke="#fff">
           {data.map((d, i) => <Cell key={d.name} fill={colors[i % colors.length]} />)}
         </Pie>
         <Tooltip contentStyle={tooltipStyle} />
