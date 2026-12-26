@@ -1,5 +1,5 @@
 // src/components/DashboardShell.jsx
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import MedicalCare from "./MedicalCare";
 
 export default function DashboardShell({
@@ -10,59 +10,61 @@ export default function DashboardShell({
   userName,
   userSubtitle,
   onLogout,
-  headerSlot = null, // optional: replaces the page title in the top bar (e.g. search + filters)
+  headerSlot = null,
+  paper = false,
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const initials = (userName || "U")
-    .split(" ")
-    .map((s) => s[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = (userName || "U").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
   const activeLabel = navItems.find((i) => i.key === activeTab)?.label || brandLabel;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 antialiased" style={{ fontFamily: "Inter, sans-serif" }}>
+    <div
+      className={`min-h-screen text-slate-800 antialiased ${paper ? "bg-white" : "bg-slate-50"}`}
+      style={{ fontFamily: paper ? "'Plus Jakarta Sans', sans-serif" : "Inter, sans-serif" }}
+    >
       {sidebarOpen && (
         <div className="fixed inset-0 z-30 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 transition-transform md:translate-x-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-[#EFE4DA] transition-transform md:translate-x-0 print:hidden ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex flex-col h-full">
-          <div className="px-5 py-5 flex items-center gap-3 border-b border-slate-200">
-            <div className="w-9 h-9 rounded-lg bg-orange-500 text-white font-bold flex items-center justify-center">E</div>
+          <div className="px-5 py-5 flex items-center gap-3 border-b border-[#EFE4DA]">
+            <div className="w-9 h-9 rounded-lg bg-orange-500 text-white flex items-center justify-center">
+              <i className="fa-solid fa-graduation-cap text-sm" />
+            </div>
             <div>
-              <p className="font-bold text-sm leading-none">EduCore Academy</p>
+              <p className="font-extrabold text-sm leading-none">EduCore Academy</p>
               <span className="text-[11px] text-slate-500">{brandLabel}</span>
             </div>
           </div>
 
           <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
-            {navItems.map((item) => (
-              <button
-                key={item.key}
-                onClick={() => {
-                  onTabChange(item.key);
-                  setSidebarOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium border-l-4 text-left ${
-                  activeTab === item.key
-                    ? "bg-orange-50 text-orange-600 border-orange-500"
-                    : "text-slate-600 border-transparent hover:bg-slate-100"
-                }`}
-              >
-                <i className={`fa-solid ${item.icon} w-5 text-center`} />
-                <span>{item.label}</span>
-              </button>
+            {navItems.map((item, i) => (
+              <Fragment key={item.key}>
+                {item.group && item.group !== navItems[i - 1]?.group && (
+                  <p className="pt-3 px-3 text-xs text-slate-400">{item.group}</p>
+                )}
+                <button
+                  onClick={() => { onTabChange(item.key); setSidebarOpen(false); }}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border-l-[3px] text-left ${
+                    activeTab === item.key
+                      ? "bg-orange-50 text-slate-900 font-semibold border-orange-500"
+                      : "text-slate-600 font-medium border-transparent hover:bg-slate-100"
+                  }`}
+                >
+                  <i className={`fa-solid ${item.icon} w-5 text-center`} />
+                  <span>{item.label}</span>
+                </button>
+              </Fragment>
             ))}
           </nav>
 
-          <div className="p-4 border-t border-slate-200 flex items-center gap-3">
+          <div className="p-4 border-t border-[#EFE4DA] flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center text-xs">
               {initials}
             </div>
@@ -78,7 +80,7 @@ export default function DashboardShell({
       </aside>
 
       <div className="md:ml-64 min-h-screen">
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 md:px-6 py-3 flex items-center gap-3 print:hidden">
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#EFE4DA] px-4 md:px-6 py-3 flex items-center gap-3 print:hidden">
           <button className="md:hidden text-slate-600" onClick={() => setSidebarOpen(true)}>
             <i className="fa-solid fa-bars text-lg" />
           </button>
