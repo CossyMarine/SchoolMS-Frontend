@@ -6,6 +6,7 @@ import StudentFormModal from "./student/StudentFormWithSponsor";
 import StudentProfileModal from "./student/StudentProfileModal";
 import StudentImportModal from "./student/StudentImportModal";
 import StudentExportModal from "./student/StudentExportModal";
+import GuardianImportModal from "./student/GuardianImportModal";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
 import DormsModal from "./DormsModal";
 
@@ -54,7 +55,7 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
-  const [modal, setModal] = useState(null); // settings | import | export | dorms
+  const [modal, setModal] = useState(null); // settings | import | export | guardians | dorms
   const [profileId, setProfileId] = useState(null);
 
   const requestRef = useRef(0);
@@ -130,32 +131,6 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
 
   const openAdd = () => { setEditingStudent(null); setFormOpen(true); };
   const openEdit = (student) => { setEditingStudent(student); setFormOpen(true); };
-
-  // used by the profile modal
-  const changeStatus = async (student, action) => {
-    const name = `${student.firstName} ${student.lastName}`;
-    let request;
-    if (action === "suspend") {
-      const reason = window.prompt(`Why is ${name} being suspended?`)?.trim();
-      if (!reason) return;
-      const startDate = new Date().toISOString().slice(0, 10);
-      request = () => API.post(`/students/${student._id}/suspend`, { reason, startDate });
-    } else {
-      if (!window.confirm(`${action === "archive" ? "Archive" : "Reactivate"} ${name}?`)) return;
-      request =
-        action === "activate" && student.status === "suspended"
-          ? () => API.post(`/students/${student._id}/reinstate`)
-          : () => API.patch(`/students/${student._id}/archive`, { status: action === "archive" ? "archived" : "active" });
-    }
-    try {
-      await request();
-      toast.success("Student status updated");
-      setProfileId(null);
-      refresh();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update status");
-    }
-  };
 
   const visible = useMemo(() => {
     const list = students.filter((s) => {
@@ -246,7 +221,8 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
           <button onClick={() => window.print()} className={`${tool} hidden sm:flex`}>Print</button>
           <button onClick={() => setModal("import")} className={tool}>Import</button>
           <button onClick={() => setModal("export")} className={tool}>Export</button>
-          <button onClick={exportGuardians} className={tool}>Guardians</button>
+          <button onClick={() => setModal("guardians")} className={tool}>Import guardians</button>
+          <button onClick={exportGuardians} className={tool}>Export guardians</button>
           {showDorm && (
             <button onClick={() => setModal("dorms")} className={tool}>
               <i className="fa-solid fa-bed text-orange-500" />Dorms
@@ -422,6 +398,10 @@ export default function StudentsTable({ focusStudentId, onFocusHandled, onOpenFe
           matching={feeFilter === "ALL" ? total : visible.length}
           onClose={() => setModal(null)}
         />
+      )}
+
+      {modal === "guardians" && (
+        <GuardianImportModal onClose={() => setModal(null)} onImported={refresh} />
       )}
 
       {modal === "settings" && (
