@@ -132,7 +132,9 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
       {view === "audit" && <AuditView students={students} onChanged={changed} />}
 
       {modal?.type === "pay" && (
-        <PayModal students={students} student={student} school={school} onClose={close} onSaved={changed} />
+        <PayModal students={students} sponsors={sponsors} student={student} school={school}
+          onClose={close} onSaved={changed}
+          onGrant={(s) => open({ type: "assign", studentId: s.id })} />
       )}
       {modal?.type === "statement" && student && (
         <StatementModal
