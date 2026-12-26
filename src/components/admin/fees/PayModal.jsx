@@ -3,11 +3,12 @@ import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import { printHTML, receiptHTML } from "../../../utils/printDoc";
 import { btn, btnO, inp, kes, errMsg, todayISO, METHOD_LABEL, Field, Modal } from "./shared";
+import SponsorshipPay from "./SponsorshipPay";
 
 const TYPES = [
   ["payment", "Parent payment", "fa-money-bill-wave"],
   ["bursary", "Bursary", "fa-landmark"],
-  ["scholarship", "Scholarship", "fa-award"],
+  ["sponsorship", "Sponsorship", "fa-handshake"],
 ];
 const METHODS = [["mpesa", "fa-mobile-screen"], ["cash", "fa-coins"], ["bank", "fa-building-columns"], ["cheque", "fa-money-check"], ["other", "fa-ellipsis"]];
 const chip = (on) =>
@@ -15,7 +16,7 @@ const chip = (on) =>
 const dueFor = (s, type) => Math.max(0, Math.round((type === "payment" ? s.parentDue : s.balance) || 0));
 const classOf = (s) => `${s.className}${s.stream ? ` ${s.stream}` : ""}`;
 
-export default function PayModal({ students, student, school, onClose, onSaved }) {
+export default function PayModal({ students, sponsors, student, school, onClose, onSaved, onGrant }) {
   const [type, setType] = useState("payment");
   const [rows, setRows] = useState(student ? [{ id: student.id, amount: String(dueFor(student, "payment") || "") }] : []);
   const [q, setQ] = useState("");
@@ -25,7 +26,7 @@ export default function PayModal({ students, student, school, onClose, onSaved }
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const award = type !== "payment";
+  const award = type === "bursary";
   const byId = new Map(students.map((s) => [s.id, s]));
   const picked = rows.map((r) => ({ ...byId.get(r.id), amount: r.amount })).filter((s) => s.id);
   const first = picked[0];
@@ -115,16 +116,30 @@ export default function PayModal({ students, student, school, onClose, onSaved }
     }
   };
 
+  const tabs = (
+    <div className="grid grid-cols-3 gap-2">
+      {TYPES.map(([key, label, icon]) => (
+        <button key={key} type="button" onClick={() => switchType(key)} className={`${chip(type === key)} flex flex-col items-center gap-1 py-3`}>
+          <i className={`fa-solid ${icon} text-base`} />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (type === "sponsorship") {
+    return (
+      <Modal title="Sponsorship" subtitle="Sponsor payments and school cover" onClose={onClose} wide>
+        {tabs}
+        <SponsorshipPay students={students} sponsors={sponsors} student={student}
+          onClose={onClose} onSaved={onSaved} onGrant={onGrant} />
+      </Modal>
+    );
+  }
+
   return (
-    <Modal title="Record payment" subtitle="Parent payments, bursaries and scholarships" onClose={onClose} wide>
-      <div className="grid grid-cols-3 gap-2">
-        {TYPES.map(([key, label, icon]) => (
-          <button key={key} type="button" onClick={() => switchType(key)} className={`${chip(type === key)} flex flex-col items-center gap-1 py-3`}>
-            <i className={`fa-solid ${icon} text-base`} />
-            {label}
-          </button>
-        ))}
-      </div>
+    <Modal title="Record payment" subtitle="Parent payments and bursaries" onClose={onClose} wide>
+      {tabs}
 
       {(!picked.length || adding) && (
         <div className="rounded-xl border border-slate-200 overflow-hidden">
@@ -223,9 +238,9 @@ export default function PayModal({ students, student, school, onClose, onSaved }
 
           <div className="grid sm:grid-cols-2 gap-3">
             {award && (
-              <Field label={`${METHOD_LABEL[type]} provider`} className="sm:col-span-2">
+              <Field label="Bursary provider" className="sm:col-span-2">
                 <input value={f.source} maxLength={80} onChange={(e) => edit({ source: e.target.value })}
-                  placeholder={type === "bursary" ? "e.g. CDF, County" : "e.g. foundation or company"} className={inp} />
+                  placeholder="e.g. CDF, County" className={inp} />
               </Field>
             )}
             <Field label={award ? "Cheque / award reference" : "Reference"}>
@@ -260,7 +275,7 @@ export default function PayModal({ students, student, school, onClose, onSaved }
       {asking ? (
         <div className="rounded-xl border border-orange-300 bg-orange-50 p-3 space-y-2">
           <p className="font-semibold">
-            Record {kes(sum)} {award ? METHOD_LABEL[type].toLowerCase() : "payment"} for {shared ? `${picked.length} students` : first.name}?
+            Record {kes(sum)} {award ? "bursary" : "payment"} for {shared ? `${picked.length} students` : first.name}?
           </p>
           <div className="flex gap-2">
             <button type="button" onClick={save} disabled={busy} className={btnO}>{busy ? "Saving…" : "Confirm"}</button>
@@ -269,7 +284,7 @@ export default function PayModal({ students, student, school, onClose, onSaved }
         </div>
       ) : (
         <button type="button" onClick={() => setAsking(true)} disabled={!!problem} className={`${btnO} w-full !py-3`}>
-          Review {award ? METHOD_LABEL[type]?.toLowerCase() : "payment"}
+          Review {award ? "bursary" : "payment"}
         </button>
       )}
     </Modal>
