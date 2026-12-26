@@ -3,7 +3,6 @@ import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
 import OverviewTab from "../components/admin/overview/OverviewTab";
-import OverviewToolbar from "../components/admin/overview/OverviewToolbar";
 import StudentsPage from "../components/admin/StudentsPage";
 import FeesTab from "../components/admin/FeesTab";
 import StaffTab from "../components/admin/StaffTab";
@@ -22,20 +21,20 @@ import OutstandingBooks from "../components/library/OutstandingBooks";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "fa-chart-pie" },
-  { key: "students", label: "Students", icon: "fa-user-graduate" },
-  { key: "staff", label: "Staff & Roles", icon: "fa-user-shield" },
-  { key: "classes", label: "Classes", icon: "fa-school" },
-  { key: "subjects", label: "Subjects", icon: "fa-book-open" },
-  { key: "timetable", label: "Timetable", icon: "fa-calendar-days" },
-  { key: "fees", label: "Fees & Arrears", icon: "fa-wallet" },
-  { key: "messages", label: "Messages", icon: "fa-paper-plane" },
-  { key: "notices", label: "Staff Notices", icon: "fa-clipboard" },
-  { key: "announcements", label: "Announcements", icon: "fa-bullhorn" },
-  { key: "events", label: "Events", icon: "fa-calendar-check" },
-  { key: "results", label: "Exam Results", icon: "fa-square-poll-vertical" },
-  { key: "reports", label: "Report Cards", icon: "fa-file-lines" },
-  { key: "library", label: "Library", icon: "fa-book-bookmark" },
-  { key: "settings", label: "Settings", icon: "fa-gear" },
+  { key: "students", label: "Students", icon: "fa-user-graduate", group: "People" },
+  { key: "staff", label: "Staff & Roles", icon: "fa-user-shield", group: "People" },
+  { key: "classes", label: "Classes", icon: "fa-school", group: "Academics" },
+  { key: "subjects", label: "Subjects", icon: "fa-book-open", group: "Academics" },
+  { key: "timetable", label: "Timetable", icon: "fa-calendar-days", group: "Academics" },
+  { key: "results", label: "Exam Results", icon: "fa-square-poll-vertical", group: "Academics" },
+  { key: "reports", label: "Report Cards", icon: "fa-file-lines", group: "Academics" },
+  { key: "library", label: "Library", icon: "fa-book-bookmark", group: "Academics" },
+  { key: "fees", label: "Fees & Arrears", icon: "fa-wallet", group: "Finance" },
+  { key: "messages", label: "Messages", icon: "fa-paper-plane", group: "Communication" },
+  { key: "notices", label: "Staff Notices", icon: "fa-clipboard", group: "Communication" },
+  { key: "announcements", label: "Announcements", icon: "fa-bullhorn", group: "Communication" },
+  { key: "events", label: "Events", icon: "fa-calendar-check", group: "Communication" },
+  { key: "settings", label: "Settings", icon: "fa-gear", group: "System" },
 ];
 
 // remembered so a reload (common on phones) returns to the same section
@@ -65,6 +64,7 @@ export default function AdminDashboard() {
 
   return (
     <DashboardShell
+      paper
       brandLabel="Admin Portal"
       navItems={NAV_ITEMS}
       activeTab={tab}
@@ -72,14 +72,10 @@ export default function AdminDashboard() {
       userName={user?.fullName}
       userSubtitle="School Administrator"
       onLogout={logout}
-      headerSlot={
-        tab === "overview" ? (
-          <OverviewToolbar classes={classes} classId={classId} onClassChange={setClassId} onOpenStudent={openStudent} />
-        ) : null
-      }
     >
       {tab === "overview" && (
-        <OverviewTab classId={classId} onNavigate={setTab} onOpenStudent={openStudent} onOpenFees={openFees} />
+        <OverviewTab classes={classes} classId={classId} onClassChange={setClassId}
+          onNavigate={setTab} onOpenStudent={openStudent} onOpenFees={openFees} />
       )}
       {tab === "students" && (
         <StudentsPage focusStudentId={studentFocus} onFocusHandled={() => setStudentFocus(null)} onOpenFees={openFees} />
