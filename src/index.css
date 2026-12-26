@@ -1,16 +1,12 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root {
-  height: 100%;
-}
+html, body, #root { height: 100%; }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+* { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
   background-color: #f3f4f6;
@@ -18,27 +14,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-html {
-  scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-thumb { background: #fb923c; border-radius: 4px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: #e8ccb5; border-radius: 999px; }
 
 @media print {
-  /* Blank the page only when a thermal receipt is mounted; otherwise the
-     admin "Print" buttons would print an empty sheet. */
-  body:has(#print-receipt) * {
-    visibility: hidden;
-  }
+  body:has(#print-receipt) * { visibility: hidden; }
   #print-receipt,
-  #print-receipt * {
-    visibility: visible;
-  }
-  #print-receipt {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-  }
+  #print-receipt * { visibility: visible; }
+  #print-receipt { position: absolute; top: 0; left: 0; width: 100%; }
 }
