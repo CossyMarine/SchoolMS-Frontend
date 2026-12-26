@@ -47,7 +47,8 @@ export function AssignSponsorModal({ student: s, sponsors, onClose, onSaved }) {
   const periods = history?.periods || [];
   const records = history?.records || [];
   const live = records.find((r) => ["active", "scheduled", "ending"].includes(r.status));
-  const paused = records[0]?.status === "paused" || (records[0]?.status === "cancelled" && records[0]?.closeReason);
+  const paused = records[0]?.status === "paused" ||
+    (records[0]?.status === "cancelled" && records[0]?.closeKind === "paused");
   const extras = new Map(invoices.flatMap((i) => i.lineItems).filter((l) => l.kind === "extra").map((l) => [l.feeTypeId, l.name]));
 
   const run = async (request) => {
