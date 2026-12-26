@@ -11,6 +11,7 @@ const emptyGuardian = (primary = false) => ({
   name: "", relationship: "", phone: "", email: "", isPrimaryContact: primary, createLogin: false,
 });
 
+const RELATIONS = ["Mother", "Father", "Guardian", "Grandparent", "Aunt", "Uncle", "Sibling", "Other"];
 const streamNames = (c) => (c?.streams || []).map((s) => (typeof s === "string" ? s : s.name));
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -27,7 +28,9 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const isEdit = !!student;
   const settings = schoolConfig?.admissionSettings || {};
   const genderMode = settings.genderMode || "askEachTime";
-  const dormMode = settings.dormMode || "none";
+  const schoolMode =
+    settings.schoolMode || (settings.dormMode && settings.dormMode !== "none" ? "both" : "day");
+  const autoDorm = settings.dormAssignment === "auto" || settings.dormMode === "single";
   const academicYears = schoolConfig?.academicYears || [];
   const currentYear = academicYears.find((y) => y.isCurrent)?.year || academicYears[0]?.year || "";
 
@@ -43,6 +46,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const originalName = student ? `${student.firstName} ${student.lastName}` : "";
   const originalDate = student?.admissionDate?.slice(0, 10) || "";
   const originalYear = student?.enrolledAcademicYear || "";
+  const originalDorm = student?.dorm?._id || student?.dorm || "";
+  const originalBoarding = student ? student.boardingStatus || (originalDorm ? "boarder" : "day") : "day";
 
   const [fullName, setFullName] = useState(originalName);
   const [admissionDate, setAdmissionDate] = useState(originalDate || today());
@@ -52,7 +57,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const [gender, setGender] = useState(student?.gender || "");
   const [classId, setClassId] = useState(student?.class?._id || student?.class || "");
   const [stream, setStream] = useState(student?.stream || "");
-  const [dormId, setDormId] = useState(student?.dorm?._id || student?.dorm || "");
+  const [boarding, setBoarding] = useState(originalBoarding);
+  const [dormId, setDormId] = useState(originalDorm);
   const [displayRole, setDisplayRole] = useState(student?.displayRole || "");
   const [guardians, setGuardians] = useState(
     student?.guardians?.length
@@ -86,6 +92,20 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   const effectiveGender = genderMode === "allMale" ? "male" : genderMode === "allFemale" ? "female" : gender;
   const foreign = records?.foreign || emptyForeign();
 
+  const boardingStatus = schoolMode === "boarding" ? "boarder" : schoolMode === "day" ? "day" : boarding;
+  const isBoarder = boardingStatus === "boarder";
+  const eligibleDorms = dorms.filter(
+    (d) =>
+      (d.genderRestriction === "any" || d.genderRestriction === effectiveGender) &&
+      (!d.classes?.length || d.classes.includes(classId)) &&
+      (d.freeBeds !== 0 || d._id === originalDorm)
+  );
+  // a dorm that no longer suits the class or sex is treated as not chosen
+  const chosenDorm = eligibleDorms.some((d) => d._id === dormId) ? dormId : "";
+  const canPickDorm = !!classId && !!effectiveGender;
+  // new admissions in auto mode are placed by the server
+  const pickByHand = isEdit || !autoDorm;
+
   useEffect(() => {
     if (isEdit) return;
     API.get("/students/drafts").then((res) => setDrafts(res.data.drafts)).catch(() => {});
@@ -116,11 +136,11 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
   }, [admissionDate, yearTouched, currentYear]);
 
   useEffect(() => {
-    if (dormMode === "none") return;
+    if (schoolMode === "day") return;
     API.get("/dorms")
       .then((res) => setDorms(res.data.dorms.filter((d) => d.isActive)))
-      .catch(() => {});
-  }, [dormMode]);
+      .catch(() => toast.error("Couldn't load dorms"));
+  }, [schoolMode]);
 
   useEffect(() => {
     if (isEdit || !academicYear) return;
@@ -143,6 +163,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     setGender(d.gender || "");
     setClassId(d.classId || "");
     setStream(d.stream || "");
+    setBoarding(d.boarding || (d.dormId ? "boarder" : "day"));
     setDormId(d.dormId || "");
     setDisplayRole(d.displayRole || "");
     setGuardians(d.guardians?.length ? d.guardians : [emptyGuardian(true)]);
@@ -160,7 +181,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
         draftId: draftId || undefined,
         data: {
           fullName, admissionDate, academicYear, yearTouched, dateOfBirth, gender, classId,
-          stream, dormId, displayRole, guardians, records, manualAdmission, manualNumber,
+          stream, boarding, dormId, displayRole, guardians, records, manualAdmission, manualNumber,
         },
       });
       const { draft } = res.data;
@@ -227,10 +248,18 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     }
   };
 
+  // only send a dorm when it really changes
+  const dormChange = () => {
+    if (schoolMode === "day") return {};
+    if (!isBoarder) return originalDorm ? { dormId: null } : {};
+    return chosenDorm && chosenDorm !== originalDorm ? { dormId: chosenDorm } : {};
+  };
+
   const submit = async (confirmDuplicate = false) => {
     setError("");
     const name = fullName.trim().replace(/\s+/g, " ");
     const nameChanged = name !== originalName;
+    const nowBoarding = isBoarder && (!isEdit || originalBoarding !== "boarder");
 
     if ((!isEdit || nameChanged) && name.split(" ").length < 2) return fail("Enter at least two names");
     if (!admissionDate) return fail("Admission date is required");
@@ -239,6 +268,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
     if (genderMode === "askEachTime" && !gender) return fail("Select the learner's sex");
     if (!isEdit && !classId) return fail("Select a class");
     if (!isEdit && streams.length > 0 && !stream) return fail("Select a stream");
+    if (nowBoarding && pickByHand && !chosenDorm) return fail("Choose a dorm");
     if (!guardians[primaryIndex]?.phone) return fail("Guardian phone number is required");
     if (!isEdit && manualAdmission && !manualNumber.trim()) return fail("Enter the admission number");
     if (!isEdit && foreign.isForeign &&
@@ -258,7 +288,7 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
           dateOfBirth,
           gender: effectiveGender,
           displayRole,
-          dormId: dormMode === "none" ? null : dormId || null,
+          ...dormChange(),
         });
         if (academicYear && (admissionDate !== originalDate || academicYear !== originalYear)) {
           await API.patch(`/students/${student._id}/admission`, { admissionDate, academicYear });
@@ -275,7 +305,8 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
           gender: effectiveGender,
           classId,
           stream: stream || undefined,
-          dormId: dormMode === "multiple" ? dormId || undefined : undefined,
+          boardingStatus,
+          dormId: isBoarder && !autoDorm ? chosenDorm : undefined,
           displayRole,
           admissionNumber: manualAdmission ? manualNumber.trim() : undefined,
           guardians,
@@ -348,6 +379,22 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
               ))}
             </Select>
           )}
+
+          <div>
+            <label className={lbl}>Admission no.</label>
+            <input
+              disabled={isEdit || !manualAdmission}
+              value={manualAdmission ? manualNumber : preview}
+              onChange={(e) => setManualNumber(e.target.value)}
+              placeholder="Auto-generated" className={`${inp} font-mono`} />
+            {!isEdit && (
+              <label className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-1">
+                <input type="checkbox" checked={manualAdmission} className="accent-orange-500"
+                  onChange={(e) => { setManualAdmission(e.target.checked); if (!manualNumber) setManualNumber(preview); }} />
+                Enter manually
+              </label>
+            )}
+          </div>
 
           <div>
             <label className={lbl}>Learner's full official name</label>
@@ -446,12 +493,53 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
             </div>
           )}
 
+          {schoolMode !== "day" && (
+            <div className="space-y-2">
+              {schoolMode === "both" && (
+                <div>
+                  <span className={lbl}>Boarding</span>
+                  <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+                    {[["day", "Day scholar"], ["boarder", "Boarder"]].map(([value, label]) => (
+                      <button type="button" key={value} onClick={() => setBoarding(value)}
+                        className={`py-1.5 rounded-md text-xs font-semibold ${boarding === value ? "bg-white shadow text-orange-600" : "text-slate-500"}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {isBoarder && (pickByHand ? (
+                <div>
+                  <label className={lbl}>Dorm</label>
+                  <Select value={chosenDorm} disabled={!canPickDorm} onChange={(e) => setDormId(e.target.value)} className={inp}>
+                    <option value="">{canPickDorm ? "Choose a dorm…" : "Select sex and class first"}</option>
+                    {eligibleDorms.map((d) => (
+                      <option key={d._id} value={d._id}>{d.name} ({d.freeBeds ?? "∞"} free)</option>
+                    ))}
+                  </Select>
+                  {canPickDorm && !eligibleDorms.length && (
+                    <p className="text-[11px] text-red-600 mt-1">No suitable dorm has a free bed. Add beds under Dorms.</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  <i className="fa-solid fa-bed text-orange-500 mr-1" />
+                  A bed in the least-filled suitable dorm is assigned when you admit.
+                </p>
+              ))}
+            </div>
+          )}
+
           <div className="space-y-3">
             <label className={lbl}>Parents / guardians</label>
             {guardians.map((g, i) => (
               <div key={i} className="bg-slate-50 border border-slate-200 rounded-lg p-3 grid grid-cols-2 gap-2">
                 <input placeholder="Full name" value={g.name} onChange={(e) => updateGuardian(i, "name", e.target.value)} className={inp} />
-                <input placeholder="Relationship" value={g.relationship} onChange={(e) => updateGuardian(i, "relationship", e.target.value)} className={inp} />
+                <select value={g.relationship || ""} onChange={(e) => updateGuardian(i, "relationship", e.target.value)} className={inp}>
+                  <option value="">Relationship…</option>
+                  {g.relationship && !RELATIONS.includes(g.relationship) && <option value={g.relationship}>{g.relationship}</option>}
+                  {RELATIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
                 <input type="tel" required={i === primaryIndex} placeholder="0712345678, or + country code" value={g.phone || ""}
                   onChange={(e) => updateGuardian(i, "phone", e.target.value)} className={`${inp} col-span-2 sm:col-span-1`} />
                 <input type="email" placeholder="Email (optional)" value={g.email || ""}
@@ -486,34 +574,6 @@ export default function StudentFormModal({ student, classes, schoolConfig, onClo
 
           {more && (
             <div className="space-y-4 border-t border-slate-200 pt-3">
-              <div>
-                <label className={lbl}>Admission no.</label>
-                <input
-                  disabled={isEdit || !manualAdmission}
-                  value={manualAdmission ? manualNumber : preview}
-                  onChange={(e) => setManualNumber(e.target.value)}
-                  placeholder="Auto-generated" className={inp} />
-                {!isEdit && (
-                  <label className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-1">
-                    <input type="checkbox" checked={manualAdmission} className="accent-orange-500"
-                      onChange={(e) => { setManualAdmission(e.target.checked); if (!manualNumber) setManualNumber(preview); }} />
-                    Enter manually
-                  </label>
-                )}
-              </div>
-
-              {dormMode === "multiple" && (
-                <div>
-                  <label className={lbl}>Dorm</label>
-                  <Select value={dormId} onChange={(e) => setDormId(e.target.value)} className={inp}>
-                    <option value="">No dorm (day scholar)</option>
-                    {dorms
-                      .filter((d) => d.genderRestriction === "any" || d.genderRestriction === effectiveGender)
-                      .map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
-                  </Select>
-                </div>
-              )}
-
               <div>
                 <label className={lbl}>Display role (optional)</label>
                 <input value={displayRole} onChange={(e) => setDisplayRole(e.target.value)} placeholder="e.g. Class President" className={inp} />
