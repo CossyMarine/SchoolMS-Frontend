@@ -1,0 +1,277 @@
+import { useState } from "react";
+import { toast } from "react-toastify";
+import API from "../../../api/axios";
+import { printHTML, receiptHTML } from "../../../utils/printDoc";
+import { btn, btnO, inp, kes, errMsg, todayISO, METHOD_LABEL, Field, Modal } from "./shared";
+
+const TYPES = [
+  ["payment", "Parent payment", "fa-money-bill-wave"],
+  ["bursary", "Bursary", "fa-landmark"],
+  ["scholarship", "Scholarship", "fa-award"],
+];
+const METHODS = [["mpesa", "fa-mobile-screen"], ["cash", "fa-coins"], ["bank", "fa-building-columns"], ["cheque", "fa-money-check"], ["other", "fa-ellipsis"]];
+const chip = (on) =>
+  `rounded-xl border px-3 py-2 font-semibold transition ${on ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white hover:border-orange-300"}`;
+const dueFor = (s, type) => Math.max(0, Math.round((type === "payment" ? s.parentDue : s.balance) || 0));
+const classOf = (s) => `${s.className}${s.stream ? ` ${s.stream}` : ""}`;
+
+export default function PayModal({ students, student, school, onClose, onSaved }) {
+  const [type, setType] = useState("payment");
+  const [rows, setRows] = useState(student ? [{ id: student.id, amount: String(dueFor(student, "payment") || "") }] : []);
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ method: "mpesa", date: todayISO(), reference: "", source: "", total: "" });
+  const [print, setPrint] = useState(true);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const award = type !== "payment";
+  const byId = new Map(students.map((s) => [s.id, s]));
+  const picked = rows.map((r) => ({ ...byId.get(r.id), amount: r.amount })).filter((s) => s.id);
+  const first = picked[0];
+  const sum = picked.reduce((t, s) => t + (Math.round(Number(s.amount)) || 0), 0);
+  const shared = award && picked.length > 1;
+  const due = picked.reduce((t, s) => t + dueFor(s, type), 0);
+
+  const problem = !picked.length
+    ? "Choose a student"
+    : picked.some((s) => !(Number(s.amount) > 0 && Number.isInteger(Number(s.amount))))
+    ? "Enter a whole amount above 0"
+    : picked.some((s) => Number(s.amount) > dueFor(s, type))
+    ? "An amount is more than what is owed"
+    : shared && Number(f.total) !== sum
+    ? `Student amounts (${kes(sum)}) must equal the cheque total`
+    : !f.date
+    ? "Choose a date"
+    : "";
+
+  const edit = (patch) => { setF((x) => ({ ...x, ...patch })); setAsking(false); };
+  const change = (next) => { setRows(next); setAsking(false); };
+  const setAmount = (id, amount) => change(rows.map((r) => (r.id === id ? { ...r, amount } : r)));
+
+  const switchType = (next) => {
+    setType(next);
+    change(rows.slice(0, 1).map((r) => ({ ...r, amount: String(dueFor(byId.get(r.id), next) || "") })));
+    setAdding(false);
+    setQ("");
+  };
+
+  const pick = (s) => {
+    change([...(adding ? rows : []), { id: s.id, amount: String(dueFor(s, type)) }]);
+    setAdding(false);
+    setQ("");
+  };
+
+  const term = q.trim().toLowerCase();
+  const matches = students
+    .filter((s) => !rows.some((r) => r.id === s.id) && `${s.admissionNumber} ${s.name} ${s.className}`.toLowerCase().includes(term))
+    .filter((s) => term || dueFor(s, type) > 0)
+    .slice(0, 8);
+
+  const receipt = (s, extra) =>
+    printHTML(
+      receiptHTML({
+        school,
+        p: {
+          date: f.date, amount: Number(s.amount), status: "completed", sponsor: null, recordedBy: "",
+          student: { admissionNumber: s.admissionNumber, name: s.name, className: classOf(s) },
+          ...extra,
+        },
+        balanceLabel: "Balance after payment",
+        balance: Math.max(0, s.balance - Number(s.amount)),
+      })
+    );
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const reference = f.reference.trim() || undefined;
+      if (award) {
+        const source = f.source.trim() || undefined;
+        const res = await API.post("/fees/bursaries", {
+          type, source, reference, paymentDate: f.date,
+          total: shared ? Number(f.total) : sum,
+          rows: picked.map((s) => ({ studentId: s.id, amount: Number(s.amount) })),
+        });
+        toast.success(`${METHOD_LABEL[type]} recorded`);
+        if (print && !shared) {
+          receipt(first, { receiptNumber: res.data.receipts?.[0], method: type, reference: [source, reference].filter(Boolean).join(" · ") });
+        }
+      } else {
+        const res = await API.post("/fees/payments", {
+          studentId: first.id, amount: Number(first.amount), method: f.method, reference, paymentDate: f.date,
+        });
+        const p = res.data.payment;
+        toast.success(`Receipt ${p.receiptNumber} issued`);
+        if (print) receipt(first, { receiptNumber: p.receiptNumber, method: p.method, reference: p.reference });
+      }
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast.error(errMsg(err, "It was not saved"));
+      setAsking(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title="Record payment" subtitle="Parent payments, bursaries and scholarships" onClose={onClose} wide>
+      <div className="grid grid-cols-3 gap-2">
+        {TYPES.map(([key, label, icon]) => (
+          <button key={key} type="button" onClick={() => switchType(key)} className={`${chip(type === key)} flex flex-col items-center gap-1 py-3`}>
+            <i className={`fa-solid ${icon} text-base`} />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {(!picked.length || adding) && (
+        <div className="rounded-xl border border-slate-200 overflow-hidden">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, admission number or class"
+            className={`${inp} !border-0 !border-b !rounded-none !py-3`} />
+          <div className="max-h-52 overflow-y-auto">
+            {!matches.length && <p className="p-3 text-slate-400">No matching student</p>}
+            {matches.map((s) => (
+              <button key={s.id} type="button" disabled={!dueFor(s, type)} onClick={() => pick(s)}
+                className="w-full flex justify-between gap-2 px-3 py-2 text-left hover:bg-orange-50 disabled:opacity-40">
+                <span><b>{s.name}</b><span className="block text-slate-500">{s.admissionNumber} · {classOf(s)}</span></span>
+                <span className="font-semibold">{dueFor(s, type) ? kes(dueFor(s, type)) : "Nothing owed"}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {first && !shared && (
+        <div className="rounded-xl border border-orange-200 bg-orange-50/50 p-3 space-y-3">
+          <div className="flex justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold">{first.name}</p>
+              <p className="text-slate-500">{first.admissionNumber} · {classOf(first)}</p>
+            </div>
+            <button type="button" onClick={() => change([])} className="font-semibold text-orange-600">Change</button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[["Billed", first.billed], ["Paid", first.paid], ["Arrears", first.arrears], ["Balance", first.balance]].map(([label, v]) => (
+              <div key={label} className="rounded-lg bg-white border border-slate-200 p-2">
+                <p className="text-[10px] uppercase font-semibold text-slate-500">{label}</p>
+                <p className="font-bold">{kes(v)}</p>
+              </div>
+            ))}
+          </div>
+          <div className="h-1.5 rounded-full bg-white overflow-hidden">
+            <div className="h-full bg-emerald-500" style={{ width: `${first.billed ? Math.min(100, (first.paid / first.billed) * 100) : 0}%` }} />
+          </div>
+          {first.sponsor && <p className="text-blue-700">Sponsor covers {kes(first.pledge)}. Parent owes {kes(first.parentDue)}.</p>}
+        </div>
+      )}
+
+      {first && (
+        <>
+          {!shared ? (
+            <div>
+              <Field label="Amount (KES)">
+                <input type="number" min="1" inputMode="numeric" value={first.amount} onChange={(e) => setAmount(first.id, e.target.value)} className={`${inp} !text-lg !font-bold`} />
+              </Field>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {[["Full", dueFor(first, type)], ["Half", Math.round(dueFor(first, type) / 2)], ["Arrears", Math.min(Math.round(first.arrears || 0), dueFor(first, type))]]
+                  .filter(([, v]) => v > 0)
+                  .map(([label, v]) => (
+                    <button key={label} type="button" onClick={() => setAmount(first.id, String(v))} className={chip(Number(first.amount) === v)}>
+                      {label} · {kes(v)}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {picked.map((s) => (
+                <div key={s.id} className="flex items-center gap-2 rounded-xl border border-slate-200 p-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold truncate">{s.name}</p>
+                    <p className={Number(s.amount) > s.balance ? "text-red-600" : "text-slate-500"}>owes {kes(s.balance)}</p>
+                  </div>
+                  <input type="number" min="1" aria-label={`Amount for ${s.name}`} value={s.amount} onChange={(e) => setAmount(s.id, e.target.value)} className={`${inp} !w-28`} />
+                  <button type="button" aria-label={`Remove ${s.name}`} onClick={() => change(rows.filter((r) => r.id !== s.id))} className="text-slate-400 px-1">
+                    <i className="fa-solid fa-xmark" />
+                  </button>
+                </div>
+              ))}
+              <Field label="Cheque total (KES)">
+                <input type="number" min="1" value={f.total} onChange={(e) => edit({ total: e.target.value })} className={inp} />
+              </Field>
+            </div>
+          )}
+
+          {award && !adding && (
+            <button type="button" onClick={() => setAdding(true)} className="font-semibold text-orange-600">+ Share with another student</button>
+          )}
+
+          {!award && (
+            <div>
+              <p className="text-[11px] font-semibold text-slate-500 mb-1">Method</p>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                {METHODS.map(([m, icon]) => (
+                  <button key={m} type="button" onClick={() => edit({ method: m })} className={chip(f.method === m)}>
+                    <i className={`fa-solid ${icon} mr-1.5`} />{METHOD_LABEL[m]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            {award && (
+              <Field label={`${METHOD_LABEL[type]} provider`} className="sm:col-span-2">
+                <input value={f.source} maxLength={80} onChange={(e) => edit({ source: e.target.value })}
+                  placeholder={type === "bursary" ? "e.g. CDF, County" : "e.g. foundation or company"} className={inp} />
+              </Field>
+            )}
+            <Field label={award ? "Cheque / award reference" : "Reference"}>
+              <input value={f.reference} maxLength={60} onChange={(e) => edit({ reference: e.target.value })}
+                placeholder={award ? "Cheque or letter number" : "M-Pesa code, slip no..."} className={inp} />
+            </Field>
+            <Field label="Date">
+              <input type="date" value={f.date} max={todayISO()} onChange={(e) => edit({ date: e.target.value })} className={inp} />
+            </Field>
+          </div>
+
+          <div className="rounded-xl bg-slate-900 text-white p-3 grid grid-cols-3 gap-2 text-center">
+            {[[award ? "Balance now" : "Parent owes", due], ["Recording", sum], ["Left after", Math.max(0, due - sum)]].map(([label, v]) => (
+              <div key={label}>
+                <p className="text-[10px] uppercase text-slate-400">{label}</p>
+                <p className="font-bold">{kes(v)}</p>
+              </div>
+            ))}
+          </div>
+
+          {!shared && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="accent-orange-500" checked={print} onChange={(e) => setPrint(e.target.checked)} />
+              Print receipt after saving
+            </label>
+          )}
+        </>
+      )}
+
+      {first && problem && <p className="font-semibold text-red-600">{problem}</p>}
+
+      {asking ? (
+        <div className="rounded-xl border border-orange-300 bg-orange-50 p-3 space-y-2">
+          <p className="font-semibold">
+            Record {kes(sum)} {award ? METHOD_LABEL[type].toLowerCase() : "payment"} for {shared ? `${picked.length} students` : first.name}?
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={save} disabled={busy} className={btnO}>{busy ? "Saving…" : "Confirm"}</button>
+            <button type="button" onClick={() => setAsking(false)} disabled={busy} className={btn}>Back</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} disabled={!!problem} className={`${btnO} w-full !py-3`}>
+          Review {award ? METHOD_LABEL[type]?.toLowerCase() : "payment"}
+        </button>
+      )}
+    </Modal>
+  );
+}
