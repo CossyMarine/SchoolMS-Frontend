@@ -3,174 +3,99 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
 
+const inp = "w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-orange-500";
+const lbl = "block text-[11px] font-bold text-slate-700 uppercase mb-1.5";
+
 export default function AdmissionSettingsModal({ onClose }) {
-  const [genderMode, setGenderMode] = useState("askEachTime");
-  const [dormMode, setDormMode] = useState("none");
-  const [dorms, setDorms] = useState([]);
-  const [newDormName, setNewDormName] = useState("");
-  const [newDormGender, setNewDormGender] = useState("any");
+  const [settings, setSettings] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
-    try {
-      const [configRes, dormsRes] = await Promise.all([
-        API.get("/school-config"),
-        API.get("/dorms"),
-      ]);
-      setGenderMode(configRes.data.school.admissionSettings?.genderMode || "askEachTime");
-      setDormMode(configRes.data.school.admissionSettings?.dormMode || "none");
-      setDorms(dormsRes.data.dorms);
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to load admissions settings");
-    }
-  };
+  useEffect(() => {
+    API.get("/school-config")
+      .then((res) => {
+        const s = res.data.school.admissionSettings || {};
+        setSettings({
+          genderMode: s.genderMode || "askEachTime",
+          schoolMode: s.schoolMode || (s.dormMode && s.dormMode !== "none" ? "both" : "day"),
+          dormAssignment: s.dormAssignment || "manual",
+        });
+      })
+      .catch((err) => toast.error(err.response?.data?.message || "Failed to load settings"));
+  }, []);
 
-  useEffect(() => { load(); }, []);
-
-  const saveSettings = async (updates) => {
+  const save = async (patch) => {
+    const before = settings;
+    setSettings({ ...settings, ...patch });
     setSaving(true);
     try {
-      await API.patch("/school-config", { admissionSettings: updates });
-      toast.success("Admissions settings updated");
+      await API.patch("/school-config", { admissionSettings: patch });
+      toast.success("Settings saved");
     } catch (err) {
+      setSettings(before);
       toast.error(err.response?.data?.message || "Failed to save settings");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleGenderModeChange = (value) => {
-    setGenderMode(value);
-    saveSettings({ genderMode: value });
-  };
-
-  const handleDormModeChange = (value) => {
-    setDormMode(value);
-    saveSettings({ dormMode: value });
-  };
-
-  const handleAddDorm = async (e) => {
-    e.preventDefault();
-    if (!newDormName.trim()) return;
-    try {
-      await API.post("/dorms", { name: newDormName.trim(), genderRestriction: newDormGender });
-      setNewDormName("");
-      setNewDormGender("any");
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to add dorm");
-    }
-  };
-
-  const handleToggleDormActive = async (dorm) => {
-    try {
-      await API.patch(`/dorms/${dorm._id}`, { isActive: !dorm.isActive });
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update dorm");
-    }
-  };
-
-  const handleDeleteDorm = async (dorm) => {
-    if (!confirm(`Delete "${dorm.name}"?`)) return;
-    try {
-      await API.delete(`/dorms/${dorm._id}`);
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to delete dorm");
-    }
-  };
+  const choice = (key, value, title, hint) => (
+    <button
+      type="button"
+      disabled={saving}
+      onClick={() => settings[key] !== value && save({ [key]: value })}
+      className={`text-left border rounded-lg px-3 py-2 ${settings[key] === value ? "border-orange-500 bg-orange-50" : "border-slate-200 hover:bg-slate-50"}`}
+    >
+      <span className="block text-xs font-bold text-slate-800">{title}</span>
+      <span className="block text-[10px] text-slate-500">{hint}</span>
+    </button>
+  );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-black">
-          <i className="fa-solid fa-xmark text-xl"></i>
-        </button>
-
-        <div className="mb-5">
-          <h3 className="text-lg font-bold text-gray-900">Admissions Settings</h3>
-          <p className="text-xs text-gray-500">Controls how the admission form behaves for this school.</p>
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-start mb-5">
+          <div>
+            <h3 className="text-lg font-bold">Admission settings</h3>
+            <p className="text-xs text-slate-500">These decide what the admission form asks.</p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-black">
+            <i className="fa-solid fa-xmark text-xl" />
+          </button>
         </div>
 
-        <div className="space-y-5">
-          <div>
-            <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Gender at Admission</label>
-            <select
-              value={genderMode}
-              onChange={(e) => handleGenderModeChange(e.target.value)}
-              disabled={saving}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs focus:outline-none focus:border-brand-orange"
-            >
-              <option value="askEachTime">Ask for each student</option>
-              <option value="allMale">This school is all-male</option>
-              <option value="allFemale">This school is all-female</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-bold text-gray-700 uppercase mb-1">Dorm Assignment</label>
-            <select
-              value={dormMode}
-              onChange={(e) => handleDormModeChange(e.target.value)}
-              disabled={saving}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs focus:outline-none focus:border-brand-orange"
-            >
-              <option value="none">No dorms — day school</option>
-              <option value="single">One dorm only — auto-assign everyone</option>
-              <option value="multiple">Multiple dorms — choose per student</option>
-            </select>
-          </div>
-
-          {dormMode !== "none" && (
-            <div className="border-t border-gray-200 pt-4">
-              <p className="text-[11px] font-bold text-gray-700 uppercase mb-2">Dorms</p>
-
-              <form onSubmit={handleAddDorm} className="flex gap-2 mb-3">
-                <input
-                  value={newDormName}
-                  onChange={(e) => setNewDormName(e.target.value)}
-                  placeholder="Dorm name"
-                  className="flex-1 px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs focus:outline-none focus:border-brand-orange"
-                />
-                <select
-                  value={newDormGender}
-                  onChange={(e) => setNewDormGender(e.target.value)}
-                  className="px-2 py-2 bg-gray-50 border border-gray-300 rounded-lg text-xs focus:outline-none focus:border-brand-orange"
-                >
-                  <option value="any">Any</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                </select>
-                <button type="submit" className="bg-brand-orange text-white text-xs font-bold px-3 rounded-lg hover:bg-brand-orange-hover">
-                  Add
-                </button>
-              </form>
-
-              <div className="space-y-2 max-h-52 overflow-y-auto">
-                {dorms.length === 0 && (
-                  <p className="text-xs text-gray-400 text-center py-3">No dorms added yet.</p>
-                )}
-                {dorms.map((d) => (
-                  <div key={d._id} className="flex items-center justify-between px-3 py-2 bg-gray-50 rounded-lg border border-gray-200">
-                    <div>
-                      <p className="text-xs font-semibold text-gray-800">{d.name}</p>
-                      <p className="text-[10px] text-gray-500 capitalize">{d.genderRestriction} · {d.occupantCount} occupant(s){!d.isActive && " · inactive"}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => handleToggleDormActive(d)} className="text-[10px] font-semibold text-gray-600 hover:text-brand-orange">
-                        {d.isActive ? "Deactivate" : "Activate"}
-                      </button>
-                      <button onClick={() => handleDeleteDorm(d)} className="text-gray-400 hover:text-red-600">
-                        <i className="fa-solid fa-trash text-xs"></i>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+        {!settings ? (
+          <p className="text-xs text-slate-400 py-8 text-center">Loading…</p>
+        ) : (
+          <div className="space-y-5">
+            <div>
+              <span className={lbl}>School type</span>
+              <div className="grid grid-cols-3 gap-2">
+                {choice("schoolMode", "day", "Day", "No dorms")}
+                {choice("schoolMode", "boarding", "Boarding", "All board")}
+                {choice("schoolMode", "both", "Both", "Ask each time")}
               </div>
             </div>
-          )}
-        </div>
+
+            {settings.schoolMode !== "day" && (
+              <div>
+                <span className={lbl}>Dorm allocation</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {choice("dormAssignment", "manual", "Manual", "Chosen at admission")}
+                  {choice("dormAssignment", "auto", "Automatic", "Least-filled dorm")}
+                </div>
+              </div>
+            )}
+
+            <label className="block">
+              <span className={lbl}>Learners admitted</span>
+              <select value={settings.genderMode} disabled={saving} onChange={(e) => save({ genderMode: e.target.value })} className={inp}>
+                <option value="askEachTime">Boys and girls (ask each time)</option>
+                <option value="allMale">Boys only</option>
+                <option value="allFemale">Girls only</option>
+              </select>
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );
