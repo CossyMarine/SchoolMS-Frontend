@@ -56,19 +56,9 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
   const [confirming, setConfirming] = useState(false);
   const [extra, setExtra] = useState([]);
   const [report, setReport] = useState(null);
-  const [pasted, setPasted] = useState("");
   const fileRef = useRef(null);
   const updateRef = useRef(null);
   const source = useRef(null);
-
-  // turns cells copied from a spreadsheet into a CSV file, so no file picker is needed
-  const pastedFile = () => {
-    const lines = pasted.split(/\r?\n/).filter((line) => line.trim());
-    const csv = pasted.includes("\t")
-      ? lines.map((line) => line.split("\t").map((c) => `"${c.replace(/"/g, '""')}"`).join(","))
-      : lines;
-    return new File([csv.join("\n")], "pasted.csv", { type: "text/csv" });
-  };
 
   const reset = () => { setData(null); setResult(null); setReport(null); setDirty(false); setPicked({}); setFilter("all"); setQ(""); setPage(1); };
 
@@ -201,25 +191,6 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
                   e.target.value = "";
                   if (file) run("details", () => applyDetails(file), "Details were not imported");
                 }} />
-            </div>
-          )}
-
-          {!data && !result && (
-            <div className="space-y-2">
-              <p className="font-bold">Or paste from your spreadsheet (include the heading row)</p>
-              <textarea rows={5} value={pasted} onChange={(e) => setPasted(e.target.value)}
-                className="w-full border border-slate-300 rounded-lg p-2 text-xs" />
-              <div className="flex flex-wrap gap-2">
-                <button className={btnO} disabled={!pasted.trim() || !!busy} onClick={() => upload(pastedFile())}>
-                  Import as new students
-                </button>
-                {extra.length > 0 && (
-                  <button className={btn} disabled={!pasted.trim() || !!busy}
-                    onClick={() => run("details", () => applyDetails(pastedFile()), "Details were not imported")}>
-                    Add pasted details to existing learners
-                  </button>
-                )}
-              </div>
             </div>
           )}
 
@@ -361,7 +332,7 @@ export default function StudentImportModal({ classes, onClose, onImported }) {
               </div>
               {result.skipped > 0 && <p className="text-red-600">{result.skipped} rows with errors were skipped.</p>}
               {busy === "commit" && <p className="text-slate-500">Adding the extra details…</p>}
-              <button className={`${btn} mr-2`} disabled={!!busy} onClick={() => { setPasted(""); reset(); }}>Import another file</button>
+              <button className={`${btn} mr-2`} disabled={!!busy} onClick={reset}>Import another file</button>
               <button className={btnO} disabled={!!busy} onClick={onClose}>Done</button>
             </div>
           )}
