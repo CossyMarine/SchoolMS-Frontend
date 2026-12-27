@@ -1,63 +1,77 @@
-// src/components/library/OutstandingBooks.jsx
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
+import { Modal, Field, inp, primary, btn, oops } from "./kit";
 
 export default function OutstandingBooks() {
   const [issues, setIssues] = useState([]);
+  const [q, setQ] = useState("");
+  const [act, setAct] = useState(null);
 
-  const load = () => API.get("/library/outstanding").then((res) => setIssues(res.data.issues));
+  const load = () => API.get("/library/outstanding").then((r) => setIssues(r.data.issues)).catch(oops);
   useEffect(() => { load(); }, []);
 
-  const handleReturn = async (id, condition) => {
+  const set = (k) => (e) => setAct({ ...act, [k]: e.target.value });
+  const save = async (e) => {
+    e.preventDefault();
+    const { issue, type, condition, amount, note, dueDate } = act;
     try {
-      await API.patch(`/library/issue/${id}/return`, { condition });
-      toast.success("Return recorded");
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to record return");
-    }
+      if (type === "renew") await API.patch(`/library/issue/${issue._id}/renew`, { dueDate });
+      else await API.patch(`/library/issue/${issue._id}/return`,
+        { condition, note, ...(amount !== "" && { amount }) });
+      toast.success(type === "renew" ? "Renewed" : "Return recorded");
+      setAct(null); load();
+    } catch (err) { oops(err); }
   };
 
+  const shown = issues.filter((i) => `${i.copyCode} ${i.book?.title} ${i.borrower?.firstName} ${i.borrower?.lastName} ${i.borrower?.admissionNumber}`
+    .toLowerCase().includes(q.toLowerCase()));
+
   return (
-    <section className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-      <div className="p-5 border-b border-gray-200">
-        <h3 className="text-lg font-bold text-gray-900">Outstanding Books</h3>
-        <p className="text-xs text-gray-500">{issues.length} copies currently checked out</p>
+    <section className="bg-white rounded-xl border border-gray-200 shadow-sm">
+      <div className="p-4 border-b space-y-2">
+        <h3 className="text-lg font-bold">Books on loan ({issues.length})</h3>
+        <input className={inp} placeholder="Scan copy code, or search name / book" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-gray-600">
-          <thead className="bg-gray-50 text-xs text-gray-500 uppercase font-semibold border-b border-gray-200">
-            <tr>
-              <th className="px-5 py-3">Book</th>
-              <th className="px-5 py-3">Borrower</th>
-              <th className="px-5 py-3">Due Date</th>
-              <th className="px-5 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {issues.map((i) => (
-              <tr key={i._id} className={i.isOverdue ? "bg-red-50/50" : "hover:bg-gray-50"}>
-                <td className="px-5 py-3 font-semibold text-gray-900">{i.book?.title}</td>
-                <td className="px-5 py-3">{i.borrower?.firstName} {i.borrower?.lastName}</td>
-                <td className={`px-5 py-3 ${i.isOverdue ? "text-red-600 font-semibold" : ""}`}>
-                  {new Date(i.dueDate).toLocaleDateString()} {i.isOverdue && "(Overdue)"}
-                </td>
-                <td className="px-5 py-3 text-right">
-                  <div className="flex justify-end gap-2">
-                    <button onClick={() => handleReturn(i._id, "good")} className="bg-green-600 text-white text-xs px-2.5 py-1 rounded hover:bg-green-700">Returned</button>
-                    <button onClick={() => handleReturn(i._id, "damaged")} className="bg-amber-500 text-white text-xs px-2.5 py-1 rounded hover:bg-amber-600">Damaged</button>
-                    <button onClick={() => handleReturn(i._id, "lost")} className="bg-red-600 text-white text-xs px-2.5 py-1 rounded hover:bg-red-700">Lost</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {issues.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-6 text-center text-gray-400">Nothing outstanding</td></tr>
+      <div className="divide-y divide-slate-100">
+        {shown.map((i) => (
+          <div key={i._id} className={`p-4 flex flex-col sm:flex-row sm:items-center gap-2 ${i.isOverdue ? "bg-red-50/50" : ""}`}>
+            <div className="flex-1 text-sm">
+              <b>{i.book?.title}</b> <span className="font-mono text-xs">{i.copyCode}</span>
+              <p className={`text-xs ${i.isOverdue ? "text-red-600" : "text-slate-500"}`}>
+                {i.borrower?.firstName} {i.borrower?.lastName} · due {new Date(i.dueDate).toLocaleDateString("en-KE")}
+              </p>
+            </div>
+            <button className={btn} onClick={() => setAct({ issue: i, type: "return", condition: "good", amount: "", note: "" })}>Return / report</button>
+            <button className={btn} onClick={() => setAct({ issue: i, type: "renew", dueDate: "" })}>Renew</button>
+          </div>
+        ))}
+        {!shown.length && <p className="p-6 text-center text-sm text-slate-400">Nothing found</p>}
+      </div>
+      {act && (
+        <Modal title={`${act.issue.copyCode} · ${act.issue.book?.title}`} onClose={() => setAct(null)}>
+          <form onSubmit={save} className="space-y-3">
+            {act.type === "renew" ? (
+              <Field label="New due date"><input required type="date" className={inp} value={act.dueDate} onChange={set("dueDate")} /></Field>
+            ) : (
+              <>
+                <Field label="Outcome">
+                  <select className={inp} value={act.condition} onChange={set("condition")}>
+                    {["good", "damaged", "lost", "stolen"].map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </Field>
+                <Field label="Charge in KES (blank: lost uses replacement cost, others none)">
+                  <input type="number" min="0" className={inp} value={act.amount} onChange={set("amount")} />
+                </Field>
+                <Field label="Note">
+                  <input className={inp} required={act.condition === "stolen"} value={act.note} onChange={set("note")} />
+                </Field>
+              </>
             )}
-          </tbody>
-        </table>
-      </div>
+            <button className={`${primary} w-full`}>Save</button>
+          </form>
+        </Modal>
+      )}
     </section>
   );
 }
