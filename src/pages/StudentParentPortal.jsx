@@ -4,6 +4,7 @@ import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
 import StudentBanner from "../components/portal/StudentBanner";
 import StudentOverview from "../components/portal/StudentOverview";
+import LibraryAlert from "../components/portal/LibraryAlert";
 import FeeStatement from "../components/portal/FeeStatement";
 import PayInstructions from "../components/portal/PayInstructions";
 import ReportCard from "../components/portal/ReportCard";
@@ -71,6 +72,7 @@ export default function StudentParentPortal() {
           <StudentBanner student={child} />
 
           <div key={child._id} className="space-y-6">
+            {tab === "overview" && <LibraryAlert key={child._id} studentId={child._id} onOpen={() => setTab("library")} />}
             {tab === "overview" && <StudentOverview studentId={child._id} />}
             {tab === "fees" && (
               <>
