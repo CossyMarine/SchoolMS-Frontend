@@ -3,6 +3,9 @@ import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
 import { routeForUser } from "../utils/routeForUser";
 
+// which module records a switch into or out of each extra dashboard
+const SWITCH_LOGS = { kitchen: "/kitchen/switch", sports: "/sports/switch", librarian: "/library/switch" };
+
 export default function WorkAsSwitcher({ current }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -12,7 +15,8 @@ export default function WorkAsSwitcher({ current }) {
   const roles = [...new Set([user.role, ...extras])];
   const go = (to) => {
     if (to === current) return;
-    API.post(extras.includes("sports") ? "/sports/switch" : "/library/switch", { to }).catch(() => {});
+    const url = SWITCH_LOGS[extras.includes(to) ? to : current];
+    if (url) API.post(url, { to }).catch(() => {});
     navigate(to === user.role ? routeForUser(user) : `/${to}`);
   };
   return (
