@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
+import { useAuth } from "../../hooks/useAuth";
 import { btn, primary } from "../library/kit";
 import { Badge, Empty, FormModal, card, day, useList } from "./kit";
+import ReturnHistory from "./ReturnHistory";
 
 const picked = (b) => {
   if (b) return b._id;
@@ -11,9 +13,12 @@ const picked = (b) => {
 };
 
 export default function Issues() {
+  const admin = useAuth().user.role === "admin";
   const [issues, load] = useList("/sports/issues", "issues");
   const [items, loadItems] = useList("/sports/items", "items");
   const [modal, setModal] = useState(null);
+  const [history, setHistory] = useState(null);
+  const refresh = () => { load(); loadItems(); };
 
   const issue = () => setModal({
     title: "Issue items", submit: "Issue out",
@@ -63,18 +68,19 @@ export default function Issues() {
               {i.transferred > 0 && ` · passed on ${i.transferred}`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge tone={i.isOverdue ? "red" : i.outstanding ? "amber" : "green"}>
               {i.isOverdue ? "Overdue" : i.outstanding ? `${i.outstanding} out` : "Closed"}
             </Badge>
             {i.outstanding > 0 && <button onClick={() => giveBack(i)} className={btn}>Return</button>}
             {i.outstanding > 0 && i.borrowerType === "teacher" &&
               <button onClick={() => pass(i)} className={btn}>Pass on</button>}
+            {admin && <button onClick={() => setHistory(i)} className={btn}>History</button>}
           </div>
         </div>
       ))}
-      {modal && <FormModal {...modal} onClose={() => setModal(null)}
-        onDone={() => { load(); loadItems(); }} />}
+      {history && <ReturnHistory issue={history} onClose={() => setHistory(null)} onDone={refresh} />}
+      {modal && <FormModal {...modal} onClose={() => setModal(null)} onDone={refresh} />}
     </div>
   );
 }
