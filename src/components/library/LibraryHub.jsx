@@ -5,6 +5,9 @@ import OutstandingBooks from "./OutstandingBooks";
 import Charges from "./Charges";
 import Expenses from "./Expenses";
 import ActivityLog from "./ActivityLog";
+import Tools from "./Tools";
+import Reports from "./Reports";
+import ImportBooks from "./ImportBooks";
 
 const tab = (key, label, short, icon, View) => ({ key, label, short, icon, View });
 export const LIBRARY_TABS = [
@@ -14,6 +17,9 @@ export const LIBRARY_TABS = [
   tab("charges", "Charges", "Charges", "fa-coins", Charges),
   tab("expenses", "Expenses", "Expenses", "fa-receipt", Expenses),
   tab("activity", "Activity Log", "Log", "fa-clock-rotate-left", ActivityLog),
+  tab("tools", "Stocktake", "Count", "fa-barcode", Tools),
+  tab("reports", "Reports", "Reports", "fa-chart-column", Reports),
+  tab("import", "Import", "Import", "fa-file-excel", ImportBooks),
 ];
 
 export default function LibraryHub() {
