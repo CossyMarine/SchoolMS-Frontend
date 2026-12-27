@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import { useAuth } from "../../../hooks/useAuth";
 
 const PERMISSIONS = [
   ["admissions", "Admissions"],
@@ -21,6 +22,9 @@ const inp =
 
 export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
   const isEdit = !!staff;
+  const { user } = useAuth();
+  const wasLibrarian = !!staff?.extraRoles?.includes("librarian");
+  const [librarian, setLibrarian] = useState(wasLibrarian);
 
   const [form, setForm] = useState({
     fullName: staff?.fullName || "",
@@ -41,6 +45,16 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const fail = (msg) => { setError(msg); toast.error(msg); };
+
+  const saveLibrarian = async (id) => {
+    if (form.role !== "teacher" || user?.role !== "admin" || librarian === wasLibrarian) return;
+    if (!id) return toast.error("Staff saved. Edit them to turn on librarian access");
+    try {
+      await API.patch(`/library/staff/${id}`, { librarian });
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Staff saved, but librarian access failed");
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -64,8 +78,9 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
           permissions: form.role === "moderator" ? permissions : undefined,
         });
         toast.success("Staff member updated");
+        await saveLibrarian(staff.id);
       } else {
-        await API.post("/auth/staff", {
+        const res = await API.post("/auth/staff", {
           fullName: form.fullName,
           role: form.role,
           method: form.method,
@@ -76,6 +91,8 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
           permissions,
         });
         toast.success("Staff account created");
+        const created = res.data.user || res.data.staff || res.data;
+        await saveLibrarian(created.id || created._id);
       }
       onSaved();
       onClose();
@@ -135,6 +152,13 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
               <label className={lbl}>Staff ID</label>
               <input required value={form.staffId} onChange={(e) => set("staffId", e.target.value)} placeholder="e.g. EMP-06" className={inp} />
             </div>
+          )}
+          {form.role === "teacher" && user?.role === "admin" && (
+            <label className="flex items-center gap-2 text-xs font-semibold bg-orange-50 border border-orange-200 rounded-lg p-3">
+              <input type="checkbox" className="accent-orange-500" checked={librarian}
+                onChange={(e) => setLibrarian(e.target.checked)} />
+              Also a librarian (can switch to the Librarian dashboard)
+            </label>
           )}
           {form.role === "moderator" && (
             <div>
