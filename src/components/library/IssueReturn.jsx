@@ -1,106 +1,66 @@
-// src/components/library/IssueReturn.jsx
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
+import BorrowerPicker from "./BorrowerPicker";
+import { inp, primary, Field, oops } from "./kit";
 
 export default function IssueReturn() {
   const [books, setBooks] = useState([]);
-  const [classes, setClasses] = useState([]);
   const [bookId, setBookId] = useState("");
-  const [classId, setClassId] = useState("");
-  const [stream, setStream] = useState("");
-  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
-  const [students, setStudents] = useState([]);
   const [dueDate, setDueDate] = useState("");
-  const [issuing, setIssuing] = useState(false);
+  const [who, setWho] = useState({ list: [], type: "student" });
+  const [codes, setCodes] = useState({});
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    API.get("/library/books").then((res) => setBooks(res.data.books));
-    API.get("/classes").then((res) => setClasses(res.data.classes));
-  }, []);
+  const load = () => API.get("/library/books", { params: { available: "1" } })
+    .then((r) => setBooks(r.data.books)).catch(oops);
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    if (!classId) return;
-    API.get("/students", { params: { classId, stream } }).then((res) => setStudents(res.data.students));
-  }, [classId, stream]);
-
-  const toggleStudent = (id) => {
-    setSelectedStudentIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const handleIssue = async () => {
-    if (!bookId || !selectedStudentIds.length || !dueDate) {
-      return toast.error("Select a book, at least one student, and a due date");
-    }
-    setIssuing(true);
+  const issue = async () => {
+    if (!bookId || !dueDate || !who.list.length) return toast.error("Pick a book, borrowers and a due date");
+    const copyCodes = who.list.map((b) => codes[b._id]?.trim().toUpperCase());
+    const typed = copyCodes.filter(Boolean).length;
+    if (typed && typed !== who.list.length) return toast.error("Enter a code for everyone, or leave all blank");
+    setBusy(true);
     try {
-      await API.post("/library/issue", {
-        bookId,
-        borrowerType: "student",
-        borrowerIds: selectedStudentIds,
-        dueDate,
-      });
-      toast.success(`Issued to ${selectedStudentIds.length} student(s)`);
-      setSelectedStudentIds([]);
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to issue book");
-    } finally {
-      setIssuing(false);
-    }
+      const r = await API.post("/library/issue", { bookId, dueDate, borrowerType: who.type,
+        borrowerIds: who.list.map((b) => b._id), ...(typed && { copyCodes }) });
+      toast.success(`Issued ${r.data.issues.length} book(s)`);
+      setWho({ ...who, list: [] }); setCodes({}); load();
+    } catch (err) { oops(err); }
+    setBusy(false);
   };
-
-  const selectedClass = classes.find((c) => c._id === classId);
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
-      <h3 className="text-lg font-bold text-gray-900">Issue Book</h3>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <select value={bookId} onChange={(e) => setBookId(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
-          <option value="">Select Book</option>
-          {books.map((b) => (
-            <option key={b._id} value={b._id}>{b.title} ({b.availableCopies} available)</option>
-          ))}
-        </select>
-        <select value={classId} onChange={(e) => { setClassId(e.target.value); setStream(""); }} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
-          <option value="">Select Class</option>
-          {classes.map((c) => (
-            <option key={c._id} value={c._id}>{c.name}</option>
-          ))}
-        </select>
-        {selectedClass?.streams?.length > 0 && (
-          <select value={stream} onChange={(e) => setStream(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
-            <option value="">All streams</option>
-            {selectedClass.streams.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
+    <section className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 space-y-4">
+      <h3 className="text-lg font-bold">Issue books</h3>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <Field label="Book">
+          <select className={inp} value={bookId} onChange={(e) => setBookId(e.target.value)}>
+            <option value="">Select book</option>
+            {books.map((b) => <option key={b._id} value={b._id}>{b.title} ({b.availableCopies} available)</option>)}
           </select>
-        )}
-        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        </Field>
+        <Field label="Due date">
+          <input type="date" className={inp} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        </Field>
       </div>
-
-      {students.length > 0 && (
-        <div className="border border-gray-200 rounded-lg max-h-64 overflow-y-auto divide-y divide-gray-100">
-          {students.map((s) => (
-            <label key={s._id} className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-gray-50 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={selectedStudentIds.includes(s._id)}
-                onChange={() => toggleStudent(s._id)}
-              />
-              {s.firstName} {s.lastName} — {s.admissionNumber}
-            </label>
+      <BorrowerPicker selected={who.list} onChange={(list, type) => setWho({ list, type })} />
+      {who.list.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs text-slate-500">Scan or type copy codes, or leave blank to assign automatically.</p>
+          {who.list.map((b) => (
+            <div key={b._id} className="grid grid-cols-2 gap-2 items-center text-sm">
+              <span className="truncate">{b.name}</span>
+              <input className={inp} placeholder="Copy code" value={codes[b._id] || ""}
+                onChange={(e) => setCodes({ ...codes, [b._id]: e.target.value })} />
+            </div>
           ))}
         </div>
       )}
-
-      <button
-        onClick={handleIssue}
-        disabled={issuing}
-        className="bg-brand-orange hover:bg-brand-orange-hover disabled:opacity-60 text-white text-sm font-semibold px-5 py-2 rounded-lg"
-      >
-        {issuing ? "Issuing…" : `Issue to ${selectedStudentIds.length} selected`}
+      <button className={primary} disabled={busy} onClick={issue}>
+        {busy ? "Issuing…" : `Issue to ${who.list.length} selected`}
       </button>
-    </div>
+    </section>
   );
-                     }
+}
