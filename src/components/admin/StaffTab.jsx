@@ -15,9 +15,10 @@ const ROLE_STYLES = {
   teacher: "bg-blue-50 text-blue-600",
   librarian: "bg-emerald-50 text-emerald-700",
   kitchen: "bg-amber-50 text-amber-800",
+  gate: "bg-violet-50 text-violet-700",
   moderator: "bg-slate-100 text-slate-600",
 };
-const ROLES = [["ALL", "All roles"], ["admin", "Admin"], ["teacher", "Teacher"], ["librarian", "Librarian"], ["kitchen", "Kitchen"], ["moderator", "Moderator"]];
+const ROLES = [["ALL", "All roles"], ["admin", "Admin"], ["teacher", "Teacher"], ["librarian", "Librarian"], ["kitchen", "Kitchen"], ["gate", "Gate"], ["moderator", "Moderator"]];
 
 const card = "bg-white rounded-xl border border-slate-200";
 const field = "px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-orange-500";
@@ -86,6 +87,15 @@ export default function StaffTab() {
   const toggleKitchen = async (s) => {
     try {
       await API.patch(`/kitchen/access/${s.id}`, { kitchen: !s.extraRoles?.includes("kitchen") });
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed");
+    }
+  };
+
+  const toggleGate = async (s) => {
+    try {
+      await API.patch(`/gate/access/${s.id}`, { gate: !s.extraRoles?.includes("gate") });
       refresh();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed");
@@ -237,6 +247,12 @@ export default function StaffTab() {
                           <button onClick={() => toggleKitchen(s)} title="Also kitchen"
                             className={s.extraRoles?.includes("kitchen") ? "text-orange-600" : "text-slate-400"}>
                             <i className="fa-solid fa-utensils" />
+                          </button>
+                        )}
+                        {user?.role === "admin" && ["teacher", "moderator"].includes(s.role) && (
+                          <button onClick={() => toggleGate(s)} title="Also gate"
+                            className={s.extraRoles?.includes("gate") ? "text-orange-600" : "text-slate-400"}>
+                            <i className="fa-solid fa-door-open" />
                           </button>
                         )}
                         {!isSelf && (
