@@ -16,8 +16,7 @@ import StaffNotices from "../components/StaffNotices";
 import SettingsTab from "../components/admin/SettingsTab";
 import ExamsTab from "../components/admin/exams/ExamsTab";
 import ReportCardsTab from "../components/admin/reports/ReportCardsTab";
-import BookCatalog from "../components/library/BookCatalog";
-import OutstandingBooks from "../components/library/OutstandingBooks";
+import LibraryHub from "../components/library/LibraryHub";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "fa-chart-pie" },
@@ -91,12 +90,7 @@ export default function AdminDashboard() {
       {tab === "events" && <EventsTab />}
       {tab === "results" && <ExamsTab />}
       {tab === "reports" && <ReportCardsTab />}
-      {tab === "library" && (
-        <div className="space-y-6">
-          <BookCatalog />
-          <OutstandingBooks />
-        </div>
-      )}
+      {tab === "library" && <LibraryHub />}
       {tab === "settings" && <SettingsTab />}
     </DashboardShell>
   );
