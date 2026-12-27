@@ -1,108 +1,84 @@
-// src/components/library/BookCatalog.jsx
-import { useEffect, useState } from "react";
-import { toast } from "react-toastify";
+import { useCallback, useEffect, useState } from "react";
 import API from "../../api/axios";
+import BookForm from "./BookForm";
+import ReceiveStockModal from "./ReceiveStockModal";
+import CopiesModal from "./CopiesModal";
+import { inp, primary, btn, oops } from "./kit";
 
-const emptyForm = { title: "", author: "", isbn: "", bookNumber: "", category: "", totalCopies: 1 };
+const gradeText = (b) => b.gradeScope === "all" ? "All classes"
+  : b.gradeScope === "none" ? "Not grade-specific"
+  : b.classes?.map((c) => c.name).join(", ") || "—";
 
 export default function BookCatalog() {
   const [books, setBooks] = useState([]);
-  const [search, setSearch] = useState("");
-  const [form, setForm] = useState(emptyForm);
-  const [showForm, setShowForm] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [classes, setClasses] = useState([]);
+  const [filter, setFilter] = useState({ search: "", classId: "", available: "" });
+  const [modal, setModal] = useState(null); // { type, book }
 
-  const load = () => API.get("/library/books", { params: { search } }).then((res) => setBooks(res.data.books));
+  const load = useCallback(() =>
+    API.get("/library/books", { params: filter }).then((r) => setBooks(r.data.books)).catch(oops), [filter]);
 
-  useEffect(() => {
-    const t = setTimeout(load, 300);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  useEffect(() => { const t = setTimeout(load, 300); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { API.get("/classes").then((r) => setClasses(r.data.classes || [])).catch(() => {}); }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      await API.post("/library/books", form);
-      toast.success("Book added to catalog");
-      setForm(emptyForm);
-      setShowForm(false);
-      load();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to add book");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const set = (k) => (e) => setFilter({ ...filter, [k]: e.target.value });
+  const close = () => { setModal(null); load(); };
 
   return (
     <section className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-      <div className="p-5 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-bold text-gray-900">Book Catalog</h3>
-          <p className="text-xs text-gray-500">{books.length} titles</p>
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            placeholder="Search title or author..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg text-sm w-56 focus:outline-none focus:border-brand-orange"
-          />
-          <button
-            onClick={() => setShowForm((v) => !v)}
-            className="bg-brand-orange text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-brand-orange-hover transition"
-          >
-            <i className="fa-solid fa-plus mr-1"></i> Add Book
+      <div className="p-4 border-b border-gray-200 space-y-3">
+        <div className="flex justify-between items-center gap-3">
+          <div>
+            <h3 className="text-lg font-bold">Book Catalogue</h3>
+            <p className="text-xs text-slate-500">
+              {books.length} titles · {books.reduce((s, b) => s + b.availableCopies, 0)} copies available
+            </p>
+          </div>
+          <button className={primary} onClick={() => setModal({ type: "form" })}>
+            <i className="fa-solid fa-plus mr-1" /> Register book
           </button>
+        </div>
+        <div className="grid sm:grid-cols-3 gap-2">
+          <input className={inp} placeholder="Title, author, ISBN, subject, genre…" value={filter.search} onChange={set("search")} />
+          <select className={inp} value={filter.classId} onChange={set("classId")}>
+            <option value="">All classes</option>
+            {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+          </select>
+          <select className={inp} value={filter.available} onChange={set("available")}>
+            <option value="">Any availability</option>
+            <option value="1">Available now</option>
+          </select>
         </div>
       </div>
 
-      {showForm && (
-        <form onSubmit={handleSubmit} className="p-5 bg-orange-50/40 border-b border-gray-200 grid grid-cols-2 md:grid-cols-3 gap-3">
-          <input required placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <input placeholder="Author" value={form.author} onChange={(e) => setForm({ ...form, author: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <input required placeholder="Book Number (e.g. LIB-0042)" value={form.bookNumber} onChange={(e) => setForm({ ...form, bookNumber: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <input placeholder="ISBN" value={form.isbn} onChange={(e) => setForm({ ...form, isbn: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <input placeholder="Category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <input type="number" min={1} placeholder="Total Copies" value={form.totalCopies} onChange={(e) => setForm({ ...form, totalCopies: Number(e.target.value) })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          <button type="submit" disabled={saving} className="col-span-2 md:col-span-3 bg-brand-orange text-white text-sm font-semibold py-2 rounded-lg hover:bg-brand-orange-hover disabled:opacity-60">
-            {saving ? "Saving…" : "Save Book"}
-          </button>
-        </form>
+      <div className="divide-y divide-slate-100">
+        {books.map((b) => (
+          <div key={b._id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-sm">{b.title}</p>
+              <p className="text-xs text-slate-500">
+                {[b.author, b.category, b.bookNumber, gradeText(b)].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <span className={`text-xs font-bold ${b.availableCopies ? "text-green-600" : "text-red-600"}`}>
+              {b.availableCopies}/{b.totalCopies} available
+            </span>
+            <div className="flex gap-2">
+              <button className={btn} onClick={() => setModal({ type: "stock", book: b })}>Add stock</button>
+              <button className={btn} onClick={() => setModal({ type: "copies", book: b })}>Copies</button>
+              <button className={btn} onClick={() => setModal({ type: "form", book: b })}>Edit</button>
+            </div>
+          </div>
+        ))}
+        {!books.length && <p className="p-6 text-center text-sm text-slate-400">No books found</p>}
+      </div>
+
+      {modal?.type === "form" && (
+        <BookForm book={modal.book} classes={classes} onClose={close}
+          onCreated={(book) => { load(); setModal({ type: "stock", book }); }} />
       )}
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-gray-600">
-          <thead className="bg-gray-50 text-xs text-gray-500 uppercase font-semibold border-b border-gray-200">
-            <tr>
-              <th className="px-5 py-3">Title</th>
-              <th className="px-5 py-3">Book #</th>
-              <th className="px-5 py-3">Category</th>
-              <th className="px-5 py-3">Available</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {books.map((b) => (
-              <tr key={b._id} className="hover:bg-gray-50">
-                <td className="px-5 py-3 font-semibold text-gray-900">{b.title}</td>
-                <td className="px-5 py-3 font-mono text-xs">{b.bookNumber}</td>
-                <td className="px-5 py-3">{b.category || "—"}</td>
-                <td className="px-5 py-3">
-                  <span className={b.availableCopies === 0 ? "text-red-600 font-semibold" : "text-green-600 font-semibold"}>
-                    {b.availableCopies}/{b.totalCopies}
-                  </span>
-                </td>
-              </tr>
-            ))}
-            {books.length === 0 && (
-              <tr><td colSpan={4} className="px-5 py-6 text-center text-gray-400">No books found</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {modal?.type === "stock" && <ReceiveStockModal book={modal.book} onClose={close} />}
+      {modal?.type === "copies" && <CopiesModal book={modal.book} onClose={close} />}
     </section>
   );
-                                                                                                      }
+}
