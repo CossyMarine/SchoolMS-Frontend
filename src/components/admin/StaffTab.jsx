@@ -73,6 +73,15 @@ export default function StaffTab() {
     }
   };
 
+  const toggleLibrarian = async (s) => {
+    try {
+      await API.patch(`/library/staff/${s.id}`, { librarian: !s.extraRoles?.includes("librarian") });
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed");
+    }
+  };
+
   const openAdd = () => { setEditing(null); setFormOpen(true); };
   const openEdit = (s) => { setEditing(s); setFormOpen(true); };
 
@@ -207,6 +216,12 @@ export default function StaffTab() {
                         <button onClick={() => openEdit(s)} title="Edit" className="text-slate-400 hover:text-orange-600"><i className="fa-solid fa-pen-to-square" /></button>
                         {s.role === "teacher" && t && (
                           <button onClick={() => setTeachingFor(s)} title="Teaching load" className="text-slate-400 hover:text-orange-600"><i className="fa-solid fa-chalkboard-user" /></button>
+                        )}
+                        {s.role === "teacher" && (
+                          <button onClick={() => toggleLibrarian(s)} title="Also librarian"
+                            className={s.extraRoles?.includes("librarian") ? "text-orange-600" : "text-slate-400"}>
+                            <i className="fa-solid fa-book-bookmark" />
+                          </button>
                         )}
                         {!isSelf && (
                           <>
