@@ -21,7 +21,7 @@ export default function LibrarianDashboard() {
         </div>
       }>
       <div className="pb-16 md:pb-0"><View /></div>
-      <BottomNav items={LIBRARY_TABS} activeTab={tab} onChange={setTab} />
+      <BottomNav items={LIBRARY_TABS.slice(0, 4)} activeTab={tab} onChange={setTab} />
     </DashboardShell>
   );
 }
