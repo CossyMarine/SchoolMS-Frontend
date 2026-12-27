@@ -3,6 +3,7 @@ import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
 import DashboardShell from "../components/DashboardShell";
 import BottomNav from "../components/BottomNav";
+import WorkAsSwitcher from "../components/WorkAsSwitcher";
 import TeacherBanner from "../components/teacher/TeacherBanner";
 import SubjectDashboard from "../components/teacher/SubjectDashboard";
 import ClassDashboard from "../components/teacher/ClassDashboard";
@@ -70,6 +71,7 @@ export default function TeacherDashboard() {
   const header = (
     <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
       <h1 className="font-bold text-sm truncate">{NAV[mode].find((n) => n.key === tab)?.label}</h1>
+      <WorkAsSwitcher current="teacher" />
       {classTeacherOf?.class && (
         <div className="flex bg-slate-100 rounded-lg p-1 text-xs font-semibold">
           {["subject", "class"].map((m) => (
