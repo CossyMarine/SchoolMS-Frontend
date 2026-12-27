@@ -15,6 +15,7 @@ import ModeratorDashboard from "./pages/ModeratorDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import LibrarianDashboard from "./pages/LibrarianDashboard";
 import SportsDashboard from "./pages/SportsDashboard";
+import KitchenDashboard from "./pages/KitchenDashboard";
 import StudentParentPortal from "./pages/StudentParentPortal";
 
 function LoadingScreen() {
@@ -95,6 +96,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute user={user} loading={loading} allow={["sports"]}>
               <SportsDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/kitchen"
+          element={
+            <ProtectedRoute user={user} loading={loading} allow={["kitchen"]}>
+              <KitchenDashboard />
             </ProtectedRoute>
           }
         />
