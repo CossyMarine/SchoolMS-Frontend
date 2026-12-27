@@ -10,6 +10,8 @@ export function routeForUser(user) {
       return "/teacher";
     case "librarian":
       return "/librarian";
+    case "kitchen":
+      return "/kitchen";
     case "parent":
     case "student":
       return "/portal";
