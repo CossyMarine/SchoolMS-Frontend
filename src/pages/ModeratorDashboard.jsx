@@ -6,8 +6,7 @@ import StudentsPage from "../components/admin/StudentsPage";
 import FeesTab from "../components/admin/FeesTab";
 import MessagesTab from "../components/admin/MessagesTab";
 import ModeratorAttendanceEntry from "../components/moderator/ModeratorAttendanceEntry";
-import OutstandingBooks from "../components/library/OutstandingBooks";
-import BookCatalog from "../components/library/BookCatalog";
+import LibraryHub from "../components/library/LibraryHub";
 
 // Maps a permission key to the nav item + component shown when it's granted
 const MODULE_MAP = [
@@ -15,7 +14,7 @@ const MODULE_MAP = [
   { key: "fees", label: "Fees", icon: "fa-wallet", component: <FeesTab /> },
   { key: "messaging", label: "Messages", icon: "fa-paper-plane", component: <MessagesTab /> },
   { key: "attendance", label: "Attendance", icon: "fa-user-check", component: <ModeratorAttendanceEntry /> },
-  { key: "library", label: "Library", icon: "fa-book-bookmark", component: <BookCatalog /> },
+  { key: "library", label: "Library", icon: "fa-book-bookmark", component: <LibraryHub /> },
 ];
 
 export default function ModeratorDashboard() {
