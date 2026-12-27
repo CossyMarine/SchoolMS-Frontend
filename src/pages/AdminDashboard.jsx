@@ -18,6 +18,7 @@ import ExamsTab from "../components/admin/exams/ExamsTab";
 import ReportCardsTab from "../components/admin/reports/ReportCardsTab";
 import LibraryHub from "../components/library/LibraryHub";
 import SportsHub from "../components/sports/SportsHub";
+import KitchenHub from "../components/Kitchen/KitchenHub";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "fa-chart-pie" },
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { key: "reports", label: "Report Cards", icon: "fa-file-lines", group: "Academics" },
   { key: "library", label: "Library", icon: "fa-book-bookmark", group: "Academics" },
   { key: "sports", label: "Sports", icon: "fa-futbol", group: "Academics" },
+  { key: "kitchen", label: "Kitchen", icon: "fa-utensils", group: "Academics" },
   { key: "fees", label: "Fees & Arrears", icon: "fa-wallet", group: "Finance" },
   { key: "messages", label: "Messages", icon: "fa-paper-plane", group: "Communication" },
   { key: "notices", label: "Staff Notices", icon: "fa-clipboard", group: "Communication" },
@@ -94,6 +96,7 @@ export default function AdminDashboard() {
       {tab === "reports" && <ReportCardsTab />}
       {tab === "library" && <LibraryHub />}
       {tab === "sports" && <SportsHub />}
+      {tab === "kitchen" && <KitchenHub />}
       {tab === "settings" && <SettingsTab />}
     </DashboardShell>
   );
