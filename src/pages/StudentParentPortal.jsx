@@ -8,7 +8,7 @@ import LibraryAlert from "../components/portal/LibraryAlert";
 import FeeStatement from "../components/portal/FeeStatement";
 import PayInstructions from "../components/portal/PayInstructions";
 import ReportCard from "../components/portal/ReportCard";
-import BorrowedBooks from "../components/portal/BorrowedBooks";
+import BorrowsFines from "../components/portal/BorrowsFines";
 import NoticesPanel from "../components/portal/NoticesPanel";
 import Timetable from "../components/Timetable";
 
@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { key: "fees", label: "Fee Statement", short: "Fees", icon: "fa-wallet" },
   { key: "results", label: "Results & Report Cards", short: "Results", icon: "fa-square-poll-vertical" },
   { key: "timetable", label: "Timetable", short: "Timetable", icon: "fa-calendar-days" },
-  { key: "library", label: "Borrowed Books", short: "Books", icon: "fa-book-bookmark" },
+  { key: "library", label: "Borrows & Fines", short: "Fines", icon: "fa-book-bookmark" },
   { key: "notices", label: "School Notices", short: "Notices", icon: "fa-bell" },
 ];
 
@@ -82,7 +82,7 @@ export default function StudentParentPortal() {
             )}
             {tab === "results" && <ReportCard studentId={child._id} classId={child.class?._id} />}
             {tab === "timetable" && <Timetable url={`/timetable/student/${child._id}`} />}
-            {tab === "library" && <BorrowedBooks studentId={child._id} />}
+            {tab === "library" && <BorrowsFines studentId={child._id} />}
             {tab === "notices" && <NoticesPanel />}
           </div>
         </div>
