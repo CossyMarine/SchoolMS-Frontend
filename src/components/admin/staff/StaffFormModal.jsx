@@ -27,6 +27,8 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
   const [librarian, setLibrarian] = useState(wasLibrarian);
   const wasKitchen = !!staff?.extraRoles?.includes("kitchen");
   const [kitchen, setKitchen] = useState(wasKitchen);
+  const wasGate = !!staff?.extraRoles?.includes("gate");
+  const [gate, setGate] = useState(wasGate);
 
   const [form, setForm] = useState({
     fullName: staff?.fullName || "",
@@ -47,13 +49,14 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const fail = (msg) => { setError(msg); toast.error(msg); };
-  const canHaveKitchen = ["teacher", "moderator"].includes(form.role);
+  const canSwitch = ["teacher", "moderator"].includes(form.role);
 
   const saveAccess = async (id) => {
     if (user?.role !== "admin") return;
     const changes = [];
     if (form.role === "teacher" && librarian !== wasLibrarian) changes.push(["/library/staff", { librarian }]);
-    if (canHaveKitchen && kitchen !== wasKitchen) changes.push(["/kitchen/access", { kitchen }]);
+    if (canSwitch && kitchen !== wasKitchen) changes.push(["/kitchen/access", { kitchen }]);
+    if (canSwitch && gate !== wasGate) changes.push(["/gate/access", { gate }]);
     if (!changes.length) return;
     if (!id) return toast.error("Staff saved. Edit them to turn on extra access");
     try {
@@ -148,6 +151,7 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
                 <option value="teacher">Teacher</option>
                 <option value="librarian">Librarian</option>
                 <option value="kitchen">Kitchen</option>
+                <option value="gate">Gate (watchman)</option>
                 <option value="moderator">Moderator</option>
                 <option value="admin">Admin</option>
               </select>
@@ -168,11 +172,18 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
               Also a librarian (can switch to the Librarian dashboard)
             </label>
           )}
-          {canHaveKitchen && user?.role === "admin" && (
+          {canSwitch && user?.role === "admin" && (
             <label className="flex items-center gap-2 text-xs font-semibold bg-orange-50 border border-orange-200 rounded-lg p-3">
               <input type="checkbox" className="accent-orange-500" checked={kitchen}
                 onChange={(e) => setKitchen(e.target.checked)} />
               Also runs the kitchen (can switch to the Kitchen dashboard)
+            </label>
+          )}
+          {canSwitch && user?.role === "admin" && (
+            <label className="flex items-center gap-2 text-xs font-semibold bg-orange-50 border border-orange-200 rounded-lg p-3">
+              <input type="checkbox" className="accent-orange-500" checked={gate}
+                onChange={(e) => setGate(e.target.checked)} />
+              Also does gate duty (can switch to the Gate dashboard)
             </label>
           )}
           {form.role === "moderator" && (
