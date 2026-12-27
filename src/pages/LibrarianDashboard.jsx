@@ -1,34 +1,27 @@
-// src/pages/LibrarianDashboard.jsx
 import { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import DashboardShell from "../components/DashboardShell";
-import BookCatalog from "../components/library/BookCatalog";
-import IssueReturn from "../components/library/IssueReturn";
-import OutstandingBooks from "../components/library/OutstandingBooks";
-
-const NAV_ITEMS = [
-  { key: "catalog", label: "Book Catalog", icon: "fa-book" },
-  { key: "issue", label: "Issue / Return", icon: "fa-right-left" },
-  { key: "outstanding", label: "Outstanding Books", icon: "fa-triangle-exclamation" },
-];
+import BottomNav from "../components/BottomNav";
+import WorkAsSwitcher from "../components/WorkAsSwitcher";
+import { LIBRARY_TABS } from "../components/library/LibraryHub";
 
 export default function LibrarianDashboard() {
   const { user, logout } = useAuth();
   const [tab, setTab] = useState("catalog");
+  const active = LIBRARY_TABS.find((t) => t.key === tab);
+  const { View } = active;
 
   return (
-    <DashboardShell
-      brandLabel="Librarian Portal"
-      navItems={NAV_ITEMS}
-      activeTab={tab}
-      onTabChange={setTab}
-      userName={user?.fullName}
-      userSubtitle="Librarian"
-      onLogout={logout}
-    >
-      {tab === "catalog" && <BookCatalog />}
-      {tab === "issue" && <IssueReturn />}
-      {tab === "outstanding" && <OutstandingBooks />}
+    <DashboardShell brandLabel="Librarian Portal" navItems={LIBRARY_TABS} activeTab={tab}
+      onTabChange={setTab} userName={user?.fullName} userSubtitle="Librarian" onLogout={logout}
+      headerSlot={
+        <div className="flex-1 flex items-center justify-between gap-2 min-w-0">
+          <h1 className="font-bold text-sm truncate">{active.label}</h1>
+          <WorkAsSwitcher current="librarian" />
+        </div>
+      }>
+      <div className="pb-16 md:pb-0"><View /></div>
+      <BottomNav items={LIBRARY_TABS} activeTab={tab} onChange={setTab} />
     </DashboardShell>
   );
 }
