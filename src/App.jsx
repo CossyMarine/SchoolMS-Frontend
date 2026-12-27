@@ -27,7 +27,9 @@ function LoadingScreen() {
 function ProtectedRoute({ user, loading, allow, children }) {
   if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
-  if (!allow.includes(user.role)) return <Navigate to={routeForUser(user)} replace />;
+  // a teacher who is also a librarian may open librarian screens
+  const extra = allow.includes("librarian") && user.role === "teacher" && user.extraRoles?.includes("librarian");
+  if (!allow.includes(user.role) && !extra) return <Navigate to={routeForUser(user)} replace />;
   return children;
 }
 
