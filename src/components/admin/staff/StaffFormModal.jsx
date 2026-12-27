@@ -25,6 +25,8 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
   const { user } = useAuth();
   const wasLibrarian = !!staff?.extraRoles?.includes("librarian");
   const [librarian, setLibrarian] = useState(wasLibrarian);
+  const wasKitchen = !!staff?.extraRoles?.includes("kitchen");
+  const [kitchen, setKitchen] = useState(wasKitchen);
 
   const [form, setForm] = useState({
     fullName: staff?.fullName || "",
@@ -45,14 +47,19 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const fail = (msg) => { setError(msg); toast.error(msg); };
+  const canHaveKitchen = ["teacher", "moderator"].includes(form.role);
 
-  const saveLibrarian = async (id) => {
-    if (form.role !== "teacher" || user?.role !== "admin" || librarian === wasLibrarian) return;
-    if (!id) return toast.error("Staff saved. Edit them to turn on librarian access");
+  const saveAccess = async (id) => {
+    if (user?.role !== "admin") return;
+    const changes = [];
+    if (form.role === "teacher" && librarian !== wasLibrarian) changes.push(["/library/staff", { librarian }]);
+    if (canHaveKitchen && kitchen !== wasKitchen) changes.push(["/kitchen/access", { kitchen }]);
+    if (!changes.length) return;
+    if (!id) return toast.error("Staff saved. Edit them to turn on extra access");
     try {
-      await API.patch(`/library/staff/${id}`, { librarian });
+      for (const [url, body] of changes) await API.patch(`${url}/${id}`, body);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Staff saved, but librarian access failed");
+      toast.error(err.response?.data?.message || "Staff saved, but extra access failed");
     }
   };
 
@@ -78,7 +85,7 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
           permissions: form.role === "moderator" ? permissions : undefined,
         });
         toast.success("Staff member updated");
-        await saveLibrarian(staff.id);
+        await saveAccess(staff.id);
       } else {
         const res = await API.post("/auth/staff", {
           fullName: form.fullName,
@@ -92,7 +99,7 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
         });
         toast.success("Staff account created");
         const created = res.data.user || res.data.staff || res.data;
-        await saveLibrarian(created.id || created._id);
+        await saveAccess(created.id || created._id);
       }
       onSaved();
       onClose();
@@ -140,6 +147,7 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
               >
                 <option value="teacher">Teacher</option>
                 <option value="librarian">Librarian</option>
+                <option value="kitchen">Kitchen</option>
                 <option value="moderator">Moderator</option>
                 <option value="admin">Admin</option>
               </select>
@@ -158,6 +166,13 @@ export default function StaffFormModal({ staff, isSelf, onClose, onSaved }) {
               <input type="checkbox" className="accent-orange-500" checked={librarian}
                 onChange={(e) => setLibrarian(e.target.checked)} />
               Also a librarian (can switch to the Librarian dashboard)
+            </label>
+          )}
+          {canHaveKitchen && user?.role === "admin" && (
+            <label className="flex items-center gap-2 text-xs font-semibold bg-orange-50 border border-orange-200 rounded-lg p-3">
+              <input type="checkbox" className="accent-orange-500" checked={kitchen}
+                onChange={(e) => setKitchen(e.target.checked)} />
+              Also runs the kitchen (can switch to the Kitchen dashboard)
             </label>
           )}
           {form.role === "moderator" && (
