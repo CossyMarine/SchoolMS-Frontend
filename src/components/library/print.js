@@ -1,13 +1,14 @@
-import JsBarcode from "jsbarcode";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QRCodeSVG } from "qrcode.react";
 import { printHTML } from "../../utils/printDoc";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 export function printLabels(copies, title) {
   const labels = copies.map((c) => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    JsBarcode(svg, c.code, { height: 36, width: 1.3, fontSize: 11, margin: 4 });
-    return `<div style="text-align:center;break-inside:avoid;font-size:10px">${esc(title)}<br>${svg.outerHTML}</div>`;
+    const svg = renderToStaticMarkup(createElement(QRCodeSVG, { value: c.code, size: 72, level: "M", marginSize: 2 }));
+    return `<div style="text-align:center;break-inside:avoid;font-size:10px">${esc(title)}<br>${svg}<br><b style="font-family:monospace">${esc(c.code)}</b></div>`;
   });
   printHTML(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px">${labels.join("")}</div>`);
 }
