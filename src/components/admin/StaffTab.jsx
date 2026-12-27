@@ -14,9 +14,10 @@ const ROLE_STYLES = {
   admin: "bg-orange-50 text-orange-600",
   teacher: "bg-blue-50 text-blue-600",
   librarian: "bg-emerald-50 text-emerald-700",
+  kitchen: "bg-amber-50 text-amber-800",
   moderator: "bg-slate-100 text-slate-600",
 };
-const ROLES = [["ALL", "All roles"], ["admin", "Admin"], ["teacher", "Teacher"], ["librarian", "Librarian"], ["moderator", "Moderator"]];
+const ROLES = [["ALL", "All roles"], ["admin", "Admin"], ["teacher", "Teacher"], ["librarian", "Librarian"], ["kitchen", "Kitchen"], ["moderator", "Moderator"]];
 
 const card = "bg-white rounded-xl border border-slate-200";
 const field = "px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-orange-500";
@@ -76,6 +77,15 @@ export default function StaffTab() {
   const toggleLibrarian = async (s) => {
     try {
       await API.patch(`/library/staff/${s.id}`, { librarian: !s.extraRoles?.includes("librarian") });
+      refresh();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed");
+    }
+  };
+
+  const toggleKitchen = async (s) => {
+    try {
+      await API.patch(`/kitchen/access/${s.id}`, { kitchen: !s.extraRoles?.includes("kitchen") });
       refresh();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed");
@@ -221,6 +231,12 @@ export default function StaffTab() {
                           <button onClick={() => toggleLibrarian(s)} title="Also librarian"
                             className={s.extraRoles?.includes("librarian") ? "text-orange-600" : "text-slate-400"}>
                             <i className="fa-solid fa-book-bookmark" />
+                          </button>
+                        )}
+                        {user?.role === "admin" && ["teacher", "moderator"].includes(s.role) && (
+                          <button onClick={() => toggleKitchen(s)} title="Also kitchen"
+                            className={s.extraRoles?.includes("kitchen") ? "text-orange-600" : "text-slate-400"}>
+                            <i className="fa-solid fa-utensils" />
                           </button>
                         )}
                         {!isSelf && (
