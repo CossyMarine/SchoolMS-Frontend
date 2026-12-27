@@ -14,6 +14,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import ModeratorDashboard from "./pages/ModeratorDashboard";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import LibrarianDashboard from "./pages/LibrarianDashboard";
+import SportsDashboard from "./pages/SportsDashboard";
 import StudentParentPortal from "./pages/StudentParentPortal";
 
 function LoadingScreen() {
@@ -27,8 +28,8 @@ function LoadingScreen() {
 function ProtectedRoute({ user, loading, allow, children }) {
   if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
-  // a teacher who is also a librarian may open librarian screens
-  const extra = allow.includes("librarian") && user.role === "teacher" && user.extraRoles?.includes("librarian");
+  // staff with extra access may open those dashboards too
+  const extra = user.extraRoles?.some((r) => allow.includes(r));
   if (!allow.includes(user.role) && !extra) return <Navigate to={routeForUser(user)} replace />;
   return children;
 }
@@ -86,6 +87,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute user={user} loading={loading} allow={["librarian"]}>
               <LibrarianDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/sports"
+          element={
+            <ProtectedRoute user={user} loading={loading} allow={["sports"]}>
+              <SportsDashboard />
             </ProtectedRoute>
           }
         />
