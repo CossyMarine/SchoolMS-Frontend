@@ -18,35 +18,51 @@ const show = (v) => {
   if (v === true) return "Yes";
   if (v === false) return "No";
   if (Array.isArray(v)) return v.map(show).join(", ");
-  if (v && typeof v === "object") return Object.entries(v).filter(([k, x]) => k !== "_id" && x).map(([k, x]) => `${human(k)}: ${show(x)}`).join("; ");
+  if (v && typeof v === "object")
+    return Object.entries(v).filter(([k, x]) => k !== "_id" && x).map(([k, x]) => `${human(k)}: ${show(x)}`).join("; ");
   if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDate(v);
   return v || "—";
 };
 
-const TABS = ["Overview", "Guardians", "Academics", "Fees", "Boarding", "Library", "Documents", "History"];
-const btn = "px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 hover:bg-slate-50 disabled:opacity-50";
-const primary = "px-4 py-2 rounded-lg text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-50";
-const inp = "w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-orange-500";
+const TABS = ["Summary", "Records", "Timeline"];
+const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50";
+const primary = "min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white disabled:opacity-50";
+const inp = "w-full px-3 py-2.5 border border-slate-300 rounded-lg text-base focus:outline-none focus:border-orange-500";
 
-function Section({ title, children }) {
+function Section({ id, title, icon, children }) {
   return (
-    <section className="mb-6">
-      <h4 className="text-[11px] font-bold uppercase text-slate-500 mb-1">{title}</h4>
-      <div className="divide-y divide-slate-100 text-xs">{children}</div>
+    <section id={id} className="scroll-mt-16 rounded-2xl border border-slate-200 bg-white p-4">
+      <h4 className="flex items-center gap-2 text-base font-bold text-slate-900 mb-1">
+        <i className={`fa-solid ${icon} text-orange-600 w-5 text-center`} />
+        {title}
+      </h4>
+      <div className="divide-y divide-slate-100 text-sm">{children}</div>
     </section>
   );
 }
 
 function Row({ k, children }) {
   return (
-    <div className="flex justify-between gap-4 py-2.5">
-      <span className="text-slate-500">{k}</span>
-      <span className="font-semibold text-right break-words min-w-0">{children}</span>
+    <div className="flex justify-between gap-4 py-3">
+      <span className="text-slate-600">{k}</span>
+      <span className="font-semibold text-slate-900 text-right break-words min-w-0">{children}</span>
     </div>
   );
 }
 
-const Empty = ({ children }) => <p className="py-2.5 text-slate-400">{children}</p>;
+const Empty = ({ children }) => <p className="py-3 text-slate-500">{children}</p>;
+const Sub = ({ children }) => <span className="block font-normal text-slate-500">{children}</span>;
+
+function Stat({ label, value, note, alert, onClick }) {
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag onClick={onClick} className={`rounded-2xl p-3 text-left ${alert ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-900"}`}>
+      <span className="block text-sm">{label}</span>
+      <span className="block text-xl font-bold leading-tight">{value}</span>
+      {note && <span className="block text-xs mt-0.5">{note}</span>}
+    </Tag>
+  );
+}
 
 function PortalLogin({ student }) {
   const [login, setLogin] = useState(null);
@@ -89,7 +105,7 @@ function PortalLogin({ student }) {
     });
 
   return (
-    <Section title="Student portal login">
+    <Section title="Student portal login" icon="fa-key">
       {error && <p className="py-2 text-red-600">{error}</p>}
       {login && (
         <>
@@ -98,11 +114,11 @@ function PortalLogin({ student }) {
           {login.exists && <Row k="Last sign-in">{fmtDate(login.lastLoginAt)}</Row>}
           {password && (
             <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 my-2">
-              <p>Password: <b className="font-mono">{password}</b></p>
-              <p className="text-[11px] text-slate-500 mt-1">Write it down now. It won't be shown again.</p>
+              <p>Password: <b className="font-mono text-base">{password}</b></p>
+              <p className="text-xs text-slate-600 mt-1">Write it down now. It won't be shown again.</p>
             </div>
           )}
-          <div className="flex gap-2 py-2">
+          <div className="flex gap-2 pt-3">
             <button className={btn} onClick={save} disabled={busy || student.status !== "active"}>
               {login.exists ? "Reset password" : "Create login"}
             </button>
@@ -130,21 +146,29 @@ function ActionModal({ title, fields, onSubmit, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
-      <form onSubmit={submit} className="bg-white rounded-xl w-full max-w-sm p-5 space-y-3">
-        <h4 className="font-bold text-sm">{title}</h4>
-        {fields.map((f) => (
-          <label key={f.name} className="block text-[11px] font-bold text-slate-600 uppercase">
-            {f.label}
-            {f.options ? (
-              <select required={f.required} className={`${inp} mt-1`} value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>
-                <option value="">Choose…</option>
-                {f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-            ) : (
-              <input type={f.type || "text"} required={f.required} className={`${inp} mt-1`} value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />
-            )}
-          </label>
-        ))}
+      <form onSubmit={submit} className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-3">
+        <h4 className="font-bold text-lg">{title}</h4>
+        {fields.map((f) => {
+          const props = {
+            required: f.required,
+            className: `${inp} mt-1`,
+            value: values[f.name],
+            onChange: (e) => setValues({ ...values, [f.name]: e.target.value }),
+          };
+          return (
+            <label key={f.name} className="block text-sm font-semibold text-slate-700">
+              {f.label}
+              {f.options ? (
+                <select {...props}>
+                  <option value="">Choose…</option>
+                  {f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              ) : (
+                <input type={f.type || "text"} {...props} />
+              )}
+            </label>
+          );
+        })}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className={btn} onClick={onClose}>Cancel</button>
           <button className={primary} disabled={busy}>Confirm</button>
@@ -157,7 +181,9 @@ function ActionModal({ title, fields, onSubmit, onClose }) {
 export default function StudentProfileModal({ studentId, onClose, onEdit, onOpenFees, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("Overview");
+  const [tab, setTab] = useState("Summary");
+  const [focus, setFocus] = useState("");
+  const [sheet, setSheet] = useState(false);
   const [action, setAction] = useState(null);
   const [extras, setExtras] = useState(false);
   const [medical, setMedical] = useState(null);
@@ -188,15 +214,25 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
     setData(null);
     setError("");
     setMedical(null);
-    setTab("Overview");
+    setSheet(false);
+    setFocus("");
+    setTab("Summary");
     load();
   }, [load]);
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && !action && !extras && onClose();
+    if (focus) document.getElementById(focus)?.scrollIntoView({ behavior: "smooth" });
+  }, [focus, tab]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape" || action || extras) return;
+      if (sheet) setSheet(false);
+      else onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, action, extras]);
+  }, [onClose, action, extras, sheet]);
 
   const run = async (request, message) => {
     try {
@@ -214,6 +250,8 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
   const s = data?.student;
   const h = data?.history;
   const today = new Date().toISOString().slice(0, 10);
+  const enrolled = s && ["active", "suspended"].includes(s.status);
+  const boarder = s && (s.boardingStatus ? s.boardingStatus === "boarder" : !!s.dorm);
 
   const suspend = () => setAction({
     title: "Suspend student",
@@ -286,254 +324,287 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
       .then((res) => setMedical(res.data.medical || {}))
       .catch((err) => toast.error(err.response?.data?.message || "Couldn't load medical details"));
 
-  const enrolled = s && ["active", "suspended"].includes(s.status);
+  const jump = (id) => {
+    setTab("Timeline");
+    setFocus(id);
+  };
 
-  const content = () => {
+  const actions = () => [
+    ["Edit details", "fa-pen", () => onEdit(s)],
+    enrolled && s.class?.streams?.length > 1 && ["Change stream", "fa-shuffle", changeStream],
+    enrolled && boarder && [s.dorm ? "Move dorm" : "Give a bed", "fa-bed", changeDorm],
+    s.status === "active" && ["Suspend", "fa-ban", suspend],
+    s.status === "suspended" && ["Reinstate", "fa-rotate-left", () => run(() => API.post(`${base}/reinstate`), "Student reinstated")],
+    enrolled && ["Transfer out", "fa-right-from-bracket", transferOut],
+    !enrolled && ["Reactivate", "fa-rotate-left", () =>
+      window.confirm("Reactivate this student?") && run(() => API.patch(`${base}/archive`, { status: "active" }), "Student reactivated")],
+    s.status !== "archived" && ["Archive", "fa-box-archive", () =>
+      window.confirm("Archive this student?") && run(() => API.patch(`${base}/archive`, { status: "archived" }), "Student archived"), true],
+  ].filter(Boolean);
+
+  const body = () => {
     const { fees, attendance: att, academics: acad, official, foreign, documents } = data;
-    const boarder = s.boardingStatus ? s.boardingStatus === "boarder" : !!s.dorm;
+    const due = fees.totalDue ?? fees.balance;
+    const latest = acad.exams[0];
+    const position = latest && h.exams.find((x) => x.id === latest.id);
+    const lastPayment = h.payments.find((p) => p.status !== "reversed");
+    const overdue = h.books.filter((b) => b.status === "issued" && new Date(b.dueDate) < new Date()).length;
     const suspensions = h.records.filter((r) => r.type === "suspension");
-
-    if (tab === "Overview") return (
-      <>
-        <Section title="Personal">
-          <Row k="Date of birth">{fmtDate(s.dateOfBirth)}</Row>
-          <Row k="Age">{ageOf(s.dateOfBirth) ?? "—"}</Row>
-          <Row k="Gender"><span className="capitalize">{s.gender || "—"}</span></Row>
-          {foreign?.isForeign && <Row k="Nationality">{foreign.nationality}</Row>}
-        </Section>
-        <Section title="School">
-          <Row k="Class">{s.class?.name} {s.stream}</Row>
-          <Row k="Class teacher">
-            {h.classTeacher ? <>{h.classTeacher.name}<span className="block font-normal text-slate-500">{h.classTeacher.phone}</span></> : "Not assigned"}
-          </Row>
-          <Row k="Admitted">{fmtDate(s.admissionDate)}</Row>
-          <Row k="Academic year">{s.enrolledAcademicYear || "—"}</Row>
-          {s.displayRole && <Row k="Role">{s.displayRole}</Row>}
-        </Section>
-        <Section title="Official records">
-          {Object.entries({ ...official.officialIdentifiers }).filter(([k, v]) => v && k !== "verifiedBy").map(([k, v]) => (
-            <Row key={k} k={k === "upi" ? "UPI" : human(k)}>{show(v)}</Row>
-          ))}
-        </Section>
-        <Section title="Previous school">
-          {Object.entries(official.previousSchool).filter(([, v]) => v).map(([k, v]) => <Row key={k} k={human(k)}>{show(v)}</Row>)}
-          {!Object.values(official.previousSchool).some(Boolean) && <Empty>Nothing recorded</Empty>}
-        </Section>
-        <Section title="Medical">
-          {!medical ? (
-            <div className="py-2"><button className={btn} onClick={loadMedical}>Show medical details</button></div>
-          ) : (
-            Object.entries(medical)
-              .filter(([k, v]) => v && !["_id", "__v", "student", "updatedBy", "createdAt"].includes(k))
-              .map(([k, v]) => <Row key={k} k={human(k)}>{show(v)}</Row>)
-          )}
-        </Section>
-        <PortalLogin key={s._id} student={s} />
-      </>
-    );
-
-    if (tab === "Guardians") return (
-      <>
-        {!s.guardians?.length && <p className="text-xs text-red-600 font-semibold mb-3">No guardian on record. Use Edit to add one.</p>}
-        {s.guardians?.map((g) => {
-          const account = h.guardianLogins.find((x) => x.guardianId === g._id)?.account;
-          return (
-            <Section key={g._id} title={`${g.relationship || "Guardian"}${g.isPrimaryContact ? " · primary" : ""}`}>
-              <Row k="Name">{g.name}</Row>
-              <Row k="Phone">{g.phone ? <a className="text-orange-600" href={`tel:${g.phone}`}>{g.phone}</a> : "—"}</Row>
-              <Row k="Email">{g.email || "—"}</Row>
-              <Row k="Parent login">{account ? `Yes · last sign-in ${fmtDate(account.lastLoginAt)}` : "No"}</Row>
-            </Section>
-          );
-        })}
-      </>
-    );
-
-    if (tab === "Academics") return (
-      <>
-        <Section title="Summary">
-          <Row k="Average score">{acad.mean === null ? "No approved results" : `${acad.mean}% (${acad.grade})`}</Row>
-          <Row k={`Attendance (${att.windowDays} days)`}>{att.pct === null ? "Not recorded" : `${att.pct}% · ${att.present}/${att.days}`}</Row>
-        </Section>
-        <Section title="Exams and class positions">
-          {!acad.exams.length && <Empty>No approved exams yet</Empty>}
-          {acad.exams.map((e) => {
-            const p = h.exams.find((x) => x.id === e.id);
-            return (
-              <Row key={e.id} k={`${e.name} · ${e.term || ""} ${e.academicYear || ""}`}>
-                {e.mean}% · {e.grade}
-                {p && <span className="block font-normal text-slate-500">Position {p.position} of {p.outOf}</span>}
-              </Row>
-            );
-          })}
-        </Section>
-        <Section title="Class history">
-          {[...(s.classHistory || [])].reverse().map((c, i) => (
-            <Row key={i} k={`${human(c.action || "enrolled")} · ${c.academicYear || fmtDate(c.date)}`}>{c.class?.name} {c.stream}</Row>
-          ))}
-        </Section>
-      </>
-    );
-
-    if (tab === "Fees") return (
-      <>
-        <Section title={`Balance${fees.academicYear ? ` · ${fees.academicYear}` : ""}`}>
-          <Row k="Billed">{kes(fees.billed)}</Row>
-          <Row k="Paid">{kes(fees.paid)}</Row>
-          <Row k="Balance"><span className={fees.balance > 0 ? "text-red-600" : "text-emerald-600"}>{kes(fees.balance)}</span></Row>
-        </Section>
-        <Section title="Invoices">
-          {!fees.invoices.length && <Empty>No invoices yet</Empty>}
-          {fees.invoices.filter((i) => i.status !== "voided").map((i) => (
-            <Row key={i._id} k={`${i.academicYear} · ${i.term}`}>
-              {kes(i.totalExpected)}<span className="block font-normal text-slate-500">paid {kes(i.totalPaid)}</span>
-            </Row>
-          ))}
-        </Section>
-        <Section title="Payments">
-          {!h.payments.length && <Empty>No payments yet</Empty>}
-          {h.payments.map((p) => (
-            <Row key={p._id} k={`${fmtDate(p.paymentDate)} · ${p.receiptNumber} · ${p.method}`}>
-              <span className={p.status === "reversed" ? "line-through text-slate-400" : ""}>{kes(p.amount)}</span>
-              {p.status === "reversed" && <span className="block font-normal text-red-600">Reversed</span>}
-            </Row>
-          ))}
-        </Section>
-        <button className={btn} onClick={onOpenFees}>Open fee ledger</button>
-      </>
-    );
-
-    if (tab === "Boarding") return (
-      <>
-        <Section title="Boarding">
-          <Row k="Type">{boarder ? "Boarder" : "Day scholar"}</Row>
-          {boarder && <Row k="Dorm">{s.dorm?.name || <span className="text-red-600">No bed yet</span>}</Row>}
-        </Section>
-        {enrolled && boarder && <button className={btn} onClick={changeDorm}>{s.dorm ? "Move dorm" : "Give a bed"}</button>}
-      </>
-    );
-
-    if (tab === "Library") return (
-      <Section title="Borrowed books">
-        {!h.books.length && <Empty>No books borrowed</Empty>}
-        {h.books.map((b) => (
-          <Row key={b._id} k={b.book?.title || "Removed book"}>
-            <span className={b.status === "issued" && new Date(b.dueDate) < new Date() ? "text-red-600" : ""}>
-              {b.status === "issued" ? `Due ${fmtDate(b.dueDate)}` : `${human(b.status)} ${b.returnedDate ? fmtDate(b.returnedDate) : ""}`}
-            </span>
-            <span className="block font-normal text-slate-500">
-              Issued {fmtDate(b.issuedDate)}{b.fineAmount ? ` · fine ${kes(b.fineAmount)}` : ""}
-            </span>
-          </Row>
-        ))}
-      </Section>
-    );
-
-    if (tab === "Documents") return (
-      <>
-        <Section title="Uploaded documents">
-          {!documents.length && <Empty>No documents uploaded</Empty>}
-          {documents.map((d) => (
-            <div key={d._id} className="flex justify-between items-center gap-3 py-2.5">
-              <div className="min-w-0">
-                <p className="font-semibold truncate">{d.fileName}</p>
-                <p className="text-slate-500">{human(d.kind)} · {d.status} · {fmtDate(d.createdAt)}</p>
-              </div>
-              <button className={btn} onClick={() => openDocument(d._id)}>Download</button>
-            </div>
-          ))}
-        </Section>
-        <button className={btn} onClick={() => setExtras(true)}>Upload or review documents</button>
-      </>
-    );
+    const transfers = h.records.filter((r) => r.type === "transfer_out");
+    const alerts = [
+      s.status === "suspended" && "Currently suspended",
+      !s.guardians?.length && "No guardian on record",
+      enrolled && boarder && !s.dorm && "Boarder with no bed",
+      overdue && `${overdue} library book(s) overdue`,
+    ].filter(Boolean);
+    const ids = Object.entries({ ...official.officialIdentifiers }).filter(([k, v]) => v && k !== "verifiedBy");
+    const previous = Object.entries({ ...official.previousSchool }).filter(([, v]) => v);
 
     return (
       <>
-        <Section title="Suspensions">
-          {!suspensions.length && <Empty>No suspensions recorded</Empty>}
-          {suspensions.map((r) => {
-            const end = r.liftedAt || r.endDate;
-            const days = Math.max(1, Math.round((new Date(end || today) - new Date(r.startDate)) / 864e5) + (r.liftedAt ? 0 : 1));
-            return (
-              <div key={r._id} className="py-2.5">
-                <p className="font-semibold">{r.reason}</p>
-                <p className="text-slate-500">
-                  {fmtDate(r.startDate)} to {end ? fmtDate(end) : "now"} · {days} day(s){r.createdBy ? ` · by ${r.createdBy.fullName}` : ""}
-                </p>
-              </div>
-            );
-          })}
-        </Section>
-        <Section title="Transfers out">
-          {!h.records.some((r) => r.type === "transfer_out") && <Empty>None</Empty>}
-          {h.records.filter((r) => r.type === "transfer_out").map((r) => (
-            <div key={r._id} className="py-2.5">
-              <p className="font-semibold">{r.destination || "School not given"}</p>
-              <p className="text-slate-500">{fmtDate(r.startDate)} · {r.reason}{r.letterNo ? ` · letter ${r.letterNo}` : ""}</p>
+        <div className="bg-orange-900 text-white px-4 pb-5 flex items-center gap-4">
+          {s.photoUrl ? (
+            <img src={s.photoUrl} alt="" className="w-24 h-28 rounded-xl object-cover border-2 border-orange-100" />
+          ) : (
+            <div className="w-24 h-28 shrink-0 rounded-xl bg-orange-100 text-orange-900 text-3xl font-bold flex items-center justify-center">
+              {s.firstName?.[0]}{s.lastName?.[0]}
             </div>
+          )}
+          <div className="min-w-0">
+            <h3 className="text-2xl font-bold leading-tight break-words">{s.firstName} {s.lastName}</h3>
+            <p className="text-base mt-1">{s.class?.name} {s.stream}, {boarder ? "boarder" : "day scholar"}</p>
+            <p className="font-mono text-base">{s.admissionNumber}</p>
+            <span className={`inline-block mt-1 px-3 py-0.5 rounded-full text-sm font-semibold capitalize ${s.status === "active" ? "bg-emerald-100 text-emerald-900" : "bg-red-100 text-red-800"}`}>
+              {s.status}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 p-4">
+          <Stat
+            label={due > 0 ? "Fees owing" : fees.invoices.length ? "Fees cleared" : "Not billed"}
+            value={kes(due)}
+            note={fees.arrears > 0 && `Arrears ${kes(fees.arrears)}`}
+            alert={due > 0}
+            onClick={() => jump("fees")}
+          />
+          <Stat label="Attendance" value={att.pct === null ? "—" : `${att.pct}%`} note={`Last ${att.windowDays} days`} />
+          <Stat label="Mean score" value={acad.mean === null ? "—" : `${acad.mean}% ${acad.grade || ""}`} onClick={() => jump("exams")} />
+          <Stat label="Class position" value={position ? `${position.position} of ${position.outOf}` : "—"} note={latest?.name} onClick={() => jump("exams")} />
+        </div>
+
+        {alerts.length > 0 && (
+          <ul className="mx-4 mb-4 rounded-2xl bg-amber-50 text-amber-900 p-3 text-sm font-semibold space-y-1">
+            {alerts.map((a) => <li key={a}><i className="fa-solid fa-triangle-exclamation mr-2" />{a}</li>)}
+          </ul>
+        )}
+
+        <nav className="sticky top-0 z-10 flex bg-white border-y border-slate-200">
+          {TABS.map((t) => (
+            <button key={t} onClick={() => { setTab(t); setFocus(""); }} className={`flex-1 py-3 text-sm font-bold border-b-4 ${tab === t ? "border-orange-600 text-slate-900" : "border-transparent text-slate-500"}`}>
+              {t}
+            </button>
           ))}
-        </Section>
+        </nav>
+
+        <div className="p-4 space-y-3 bg-slate-50">
+          {tab === "Summary" && (
+            <>
+              {s.guardians?.map((g) => (
+                <div key={g._id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="min-w-0">
+                    <p className="text-base font-bold truncate">{g.name}</p>
+                    <p className="text-sm text-slate-600">{g.relationship || "Guardian"}{g.isPrimaryContact ? ", primary contact" : ""}</p>
+                  </div>
+                  {g.phone && (
+                    <a href={`tel:${g.phone}`} aria-label={`Call ${g.name}`} className="w-12 h-12 shrink-0 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                      <i className="fa-solid fa-phone" />
+                    </a>
+                  )}
+                </div>
+              ))}
+              <Section title="At a glance" icon="fa-school">
+                <Row k="Class teacher">
+                  {h.classTeacher ? <>{h.classTeacher.name}<Sub>{h.classTeacher.phone}</Sub></> : "Not assigned"}
+                </Row>
+                <Row k="Age">{ageOf(s.dateOfBirth) ?? "—"}</Row>
+                <Row k="Gender"><span className="capitalize">{s.gender || "—"}</span></Row>
+                {boarder && <Row k="Dorm">{s.dorm?.name || "No bed yet"}</Row>}
+                {s.displayRole && <Row k="Role">{s.displayRole}</Row>}
+                <Row k="Last payment">{lastPayment ? <>{kes(lastPayment.amount)}<Sub>{fmtDate(lastPayment.paymentDate)}</Sub></> : "None"}</Row>
+              </Section>
+            </>
+          )}
+
+          {tab === "Records" && (
+            <>
+              <Section title="Personal" icon="fa-id-card">
+                <Row k="Date of birth">{fmtDate(s.dateOfBirth)}</Row>
+                {foreign?.isForeign && <Row k="Nationality">{foreign.nationality}</Row>}
+                <Row k="Admitted">{fmtDate(s.admissionDate)}</Row>
+                <Row k="Academic year">{s.enrolledAcademicYear || "—"}</Row>
+              </Section>
+              <Section title="Guardians" icon="fa-users">
+                {!s.guardians?.length && <Empty>None. Use Actions, then Edit details, to add one.</Empty>}
+                {s.guardians?.map((g) => {
+                  const account = h.guardianLogins.find((x) => x.guardianId === g._id)?.account;
+                  return (
+                    <Row key={g._id} k={g.name}>
+                      {g.phone || "No phone"}<Sub>{g.email || "No email"}</Sub>
+                      <Sub>{account ? `Parent login, last sign-in ${fmtDate(account.lastLoginAt)}` : "No parent login"}</Sub>
+                    </Row>
+                  );
+                })}
+              </Section>
+              <Section title="Official records" icon="fa-stamp">
+                {!ids.length && <Empty>Nothing recorded</Empty>}
+                {ids.map(([k, v]) => <Row key={k} k={k === "upi" ? "UPI" : human(k)}>{show(v)}</Row>)}
+              </Section>
+              <Section title="Previous school" icon="fa-building-columns">
+                {!previous.length && <Empty>Nothing recorded</Empty>}
+                {previous.map(([k, v]) => <Row key={k} k={human(k)}>{show(v)}</Row>)}
+              </Section>
+              <Section title="Medical" icon="fa-heart-pulse">
+                {!medical ? (
+                  <div className="pt-3"><button className={btn} onClick={loadMedical}>Show medical details</button></div>
+                ) : (
+                  Object.entries(medical)
+                    .filter(([k, v]) => v && !["_id", "__v", "student", "updatedBy", "createdAt"].includes(k))
+                    .map(([k, v]) => <Row key={k} k={human(k)}>{show(v)}</Row>)
+                )}
+              </Section>
+              <Section title="Documents" icon="fa-folder-open">
+                {!documents.length && <Empty>No documents uploaded</Empty>}
+                {documents.map((d) => (
+                  <div key={d._id} className="flex justify-between items-center gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{d.fileName}</p>
+                      <p className="text-slate-500">{human(d.kind)}, {d.status}, {fmtDate(d.createdAt)}</p>
+                    </div>
+                    <button className={btn} onClick={() => openDocument(d._id)}>Download</button>
+                  </div>
+                ))}
+                <div className="pt-3"><button className={btn} onClick={() => setExtras(true)}>Upload or review</button></div>
+              </Section>
+              <PortalLogin key={s._id} student={s} />
+            </>
+          )}
+
+          {tab === "Timeline" && (
+            <>
+              <Section id="fees" title="Fees" icon="fa-money-bill-wave">
+                <Row k="Billed this year">{kes(fees.billed)}</Row>
+                <Row k="Paid this year">{kes(fees.paid)}</Row>
+                {fees.arrears > 0 && <Row k="Arrears from earlier years">{kes(fees.arrears)}</Row>}
+                <Row k="Total owing">{kes(due)}</Row>
+                {fees.invoices.map((i) => (
+                  <Row key={i._id} k={`${i.academicYear}, ${i.term}`}>{kes(i.totalExpected)}<Sub>paid {kes(i.totalPaid)}</Sub></Row>
+                ))}
+              </Section>
+              <Section title="Payments" icon="fa-receipt">
+                {!h.payments.length && <Empty>No payments yet</Empty>}
+                {h.payments.map((p) => (
+                  <Row key={p._id} k={`${fmtDate(p.paymentDate)}, ${p.receiptNumber}, ${p.method}`}>
+                    <span className={p.status === "reversed" ? "line-through text-slate-400" : ""}>{kes(p.amount)}</span>
+                    {p.status === "reversed" && <Sub>Reversed</Sub>}
+                  </Row>
+                ))}
+              </Section>
+              <Section id="exams" title="Exams" icon="fa-chart-line">
+                {!acad.exams.length && <Empty>No approved exams yet</Empty>}
+                {acad.exams.map((e) => {
+                  const p = h.exams.find((x) => x.id === e.id);
+                  return (
+                    <div key={e.id} className="py-3">
+                      <div className="flex justify-between gap-3">
+                        <span>{e.name} {e.term} {e.academicYear}</span>
+                        <b>{e.mean}% {e.grade}</b>
+                      </div>
+                      <div className="h-2 mt-2 rounded-full bg-slate-100">
+                        <div className="h-2 rounded-full bg-orange-600" style={{ width: `${Math.min(100, e.mean)}%` }} />
+                      </div>
+                      {p && <p className="text-slate-500 mt-1">Position {p.position} of {p.outOf}</p>}
+                    </div>
+                  );
+                })}
+              </Section>
+              <Section title="Class history" icon="fa-route">
+                {[...(s.classHistory || [])].reverse().map((c, i) => (
+                  <Row key={i} k={`${human(c.action || "enrolled")}, ${c.academicYear || fmtDate(c.date)}`}>{c.class?.name} {c.stream}</Row>
+                ))}
+              </Section>
+              <Section title="Library" icon="fa-book">
+                {!h.books.length && <Empty>No books borrowed</Empty>}
+                {h.books.map((b) => (
+                  <Row key={b._id} k={b.book?.title || "Removed book"}>
+                    <span className={b.status === "issued" && new Date(b.dueDate) < new Date() ? "text-red-600" : ""}>
+                      {b.status === "issued" ? `Due ${fmtDate(b.dueDate)}` : `${human(b.status)} ${b.returnedDate ? fmtDate(b.returnedDate) : ""}`}
+                    </span>
+                    <Sub>Issued {fmtDate(b.issuedDate)}{b.fineAmount ? `, fine ${kes(b.fineAmount)}` : ""}</Sub>
+                  </Row>
+                ))}
+              </Section>
+              <Section title="Suspensions and transfers" icon="fa-clock-rotate-left">
+                {!suspensions.length && !transfers.length && <Empty>None recorded</Empty>}
+                {suspensions.map((r) => {
+                  const end = r.liftedAt || r.endDate;
+                  const days = Math.max(1, Math.round((new Date(end || today) - new Date(r.startDate)) / 864e5) + (r.liftedAt ? 0 : 1));
+                  return (
+                    <div key={r._id} className="py-3">
+                      <p className="font-semibold">Suspended: {r.reason}</p>
+                      <p className="text-slate-500">
+                        {fmtDate(r.startDate)} to {end ? fmtDate(end) : "now"}, {days} day(s){r.createdBy ? `, by ${r.createdBy.fullName}` : ""}
+                      </p>
+                    </div>
+                  );
+                })}
+                {transfers.map((r) => (
+                  <div key={r._id} className="py-3">
+                    <p className="font-semibold">Transferred to {r.destination || "school not given"}</p>
+                    <p className="text-slate-500">{fmtDate(r.startDate)}, {r.reason}{r.letterNo ? `, letter ${r.letterNo}` : ""}</p>
+                  </div>
+                ))}
+              </Section>
+            </>
+          )}
+        </div>
       </>
     );
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 flex justify-end" onClick={onClose}>
-      <div className="bg-white w-full max-w-2xl h-full flex flex-col shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="relative bg-white w-full max-w-xl h-full flex flex-col shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-orange-900 text-white flex justify-between items-center px-4 py-2">
+          <span className="text-sm font-semibold">Student profile</span>
+          <button onClick={onClose} aria-label="Close" className="w-11 h-11">
+            <i className="fa-solid fa-xmark text-xl" />
+          </button>
+        </div>
+
         {!data ? (
-          <div className="p-6 text-sm text-center">
-            <p className={error ? "text-red-600" : "text-slate-400"}>{error || "Loading…"}</p>
-            <button className={`${btn} mt-4`} onClick={onClose}>Close</button>
-          </div>
+          <p className={`p-6 text-center ${error ? "text-red-600" : "text-slate-500"}`}>{error || "Loading…"}</p>
         ) : (
           <>
-            <header className="px-5 pt-5 border-b border-slate-200">
-              <div className="flex items-start gap-3">
-                {s.photoUrl ? (
-                  <img src={s.photoUrl} alt="" className="w-14 h-14 rounded-lg object-cover" />
-                ) : (
-                  <div className="w-14 h-14 rounded-lg bg-orange-100 text-orange-600 font-bold text-lg flex items-center justify-center">
-                    {s.firstName?.[0]}{s.lastName?.[0]}
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-lg truncate">{s.firstName} {s.lastName}</h3>
-                  <p className="text-xs text-slate-500">
-                    <span className="font-mono">{s.admissionNumber}</span> · {s.class?.name} {s.stream} ·{" "}
-                    <span className={`capitalize font-semibold ${s.status === "suspended" ? "text-red-600" : ""}`}>{s.status}</span>
-                  </p>
-                </div>
-                <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-700">
-                  <i className="fa-solid fa-xmark text-xl" />
-                </button>
-              </div>
-
-              <div className="flex flex-wrap gap-2 mt-3">
-                <button className={primary} onClick={() => onEdit(s)}>Edit</button>
-                {enrolled && s.class?.streams?.length > 1 && <button className={btn} onClick={changeStream}>Change stream</button>}
-                {s.status === "active" && <button className={btn} onClick={suspend}>Suspend</button>}
-                {s.status === "suspended" && (
-                  <button className={btn} onClick={() => run(() => API.post(`${base}/reinstate`), "Student reinstated")}>Reinstate</button>
-                )}
-                {enrolled && <button className={btn} onClick={transferOut}>Transfer out</button>}
-                {!enrolled && (
-                  <button className={btn} onClick={() => window.confirm("Reactivate this student?") && run(() => API.patch(`${base}/archive`, { status: "active" }), "Student reactivated")}>Reactivate</button>
-                )}
-                {s.status !== "archived" && (
-                  <button className={`${btn} text-red-600`} onClick={() => window.confirm("Archive this student?") && run(() => API.patch(`${base}/archive`, { status: "archived" }), "Student archived")}>Archive</button>
-                )}
-              </div>
-
-              <nav className="flex gap-4 mt-4 overflow-x-auto">
-                {TABS.map((t) => (
-                  <button key={t} onClick={() => setTab(t)} className={`pb-2 text-xs font-semibold whitespace-nowrap border-b-2 ${tab === t ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500"}`}>
-                    {t}
-                  </button>
-                ))}
-              </nav>
-            </header>
-            <div className="flex-1 overflow-y-auto p-5">{content()}</div>
+            <div className="flex-1 overflow-y-auto">{body()}</div>
+            <footer className="grid grid-cols-2 gap-2 p-3 border-t border-slate-200">
+              <button className={btn} onClick={onOpenFees}><i className="fa-solid fa-wallet mr-2" />Fee ledger</button>
+              <button className={primary} onClick={() => setSheet(true)}><i className="fa-solid fa-ellipsis mr-2" />Actions</button>
+            </footer>
           </>
+        )}
+
+        {sheet && data && (
+          <div className="absolute inset-0 z-20 bg-black/40 flex items-end" onClick={() => setSheet(false)}>
+            <div className="w-full bg-white rounded-t-3xl p-3" onClick={(e) => e.stopPropagation()}>
+              {actions().map(([label, icon, onClick, danger]) => (
+                <button key={label} onClick={() => { setSheet(false); onClick(); }} className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-xl text-base font-semibold text-left hover:bg-slate-50 ${danger ? "text-red-600" : ""}`}>
+                  <i className={`fa-solid ${icon} w-5 text-center`} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </div>
 
