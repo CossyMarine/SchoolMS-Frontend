@@ -17,6 +17,7 @@ import LibrarianDashboard from "./pages/LibrarianDashboard";
 import SportsDashboard from "./pages/SportsDashboard";
 import KitchenDashboard from "./pages/KitchenDashboard";
 import GateDashboard from "./pages/GateDashboard";
+import SecretaryDashboard from "./pages/SecretaryDashboard";
 import StudentParentPortal from "./pages/StudentParentPortal";
 
 function LoadingScreen() {
@@ -38,6 +39,9 @@ function ProtectedRoute({ user, loading, allow, children }) {
 
 function AppRoutes() {
   const { user, loading, refetch } = useAuth();
+  const guard = (allow, page) => (
+    <ProtectedRoute user={user} loading={loading} allow={allow}>{page}</ProtectedRoute>
+  );
 
   return (
     <BrowserRouter>
@@ -60,70 +64,15 @@ function AppRoutes() {
           }
         />
 
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["admin"]}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/moderator"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["moderator"]}>
-              <ModeratorDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/teacher"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["teacher"]}>
-              <TeacherDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/librarian"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["librarian"]}>
-              <LibrarianDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/sports"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["sports"]}>
-              <SportsDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/kitchen"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["kitchen"]}>
-              <KitchenDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/gate"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["gate"]}>
-              <GateDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/portal"
-          element={
-            <ProtectedRoute user={user} loading={loading} allow={["student", "parent"]}>
-              <StudentParentPortal />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/admin" element={guard(["admin"], <AdminDashboard />)} />
+        <Route path="/moderator" element={guard(["moderator"], <ModeratorDashboard />)} />
+        <Route path="/teacher" element={guard(["teacher"], <TeacherDashboard />)} />
+        <Route path="/librarian" element={guard(["librarian"], <LibrarianDashboard />)} />
+        <Route path="/sports" element={guard(["sports"], <SportsDashboard />)} />
+        <Route path="/kitchen" element={guard(["kitchen"], <KitchenDashboard />)} />
+        <Route path="/gate" element={guard(["gate"], <GateDashboard />)} />
+        <Route path="/secretary" element={guard(["secretary", "admin"], <SecretaryDashboard />)} />
+        <Route path="/portal" element={guard(["student", "parent"], <StudentParentPortal />)} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
