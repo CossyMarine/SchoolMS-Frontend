@@ -1,12 +1,15 @@
+// components/Kitchen/Store.jsx — colour tiles; tap one to act on it
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
 import { Modal, Field, inp, primary, btn, oops } from "../library/kit";
-import { card, FormModal } from "../sports/kit";
+import { FormModal } from "../sports/kit";
+import Receive from "./Receive";
 import { useData, stockText, num } from "./parts";
 
 const PRESETS = [["Sack", 90], ["Bag", 50], ["Bale", 24], ["Carton", 24], ["Crate", 20], ["Tray", 30], ["Dozen", 12]];
 const emptyPack = { name: "", size: "" };
+const big = "w-full min-h-[52px] rounded-xl px-4 font-bold";
 
 function ItemModal({ item, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -63,7 +66,7 @@ function ItemModal({ item, onClose, onSaved }) {
               value={p.size} onChange={(e) => setPack(i, { size: e.target.value })} />
           </div>
         ))}
-        <button className={`${primary} w-full`} disabled={busy}>Save food</button>
+        <button className={`${primary} w-full !py-3 !text-base`} disabled={busy}>Save food</button>
         {item._id && (
           <button type="button" className={`${btn} w-full`} disabled={busy}
             onClick={() => send({ isActive: !item.isActive })}>
@@ -75,41 +78,89 @@ function ItemModal({ item, onClose, onSaved }) {
   );
 }
 
+const isLow = (i) => i.stock <= i.reorderLevel;
+const tone = (i) =>
+  i.stock <= 0 ? "bg-red-600 border-red-600 text-white"
+    : isLow(i) ? "bg-red-50 border-red-500 text-red-800"
+    : "bg-white border-slate-200 text-brand-dark";
+
 export default function Store() {
   const [data, load] = useData("/kitchen/items?all=1");
   const [q, setQ] = useState("");
   const [removed, setRemoved] = useState(false);
+  const [open, setOpen] = useState(null); // food whose actions are showing
   const [editing, setEditing] = useState(null);
   const [action, setAction] = useState(null);
+  const [receiving, setReceiving] = useState(null);
 
-  if (!data) return <p className="text-sm text-slate-400">Loading…</p>;
-  const list = data.items.filter((i) => i.isActive !== removed && i.name.toLowerCase().includes(q.toLowerCase()));
+  if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
+
+  const back = () => { setReceiving(null); load(); };
+  if (receiving) return (
+    <div className="space-y-4">
+      <button onClick={back} className="min-h-[48px] rounded-xl bg-white border border-slate-300 px-4 text-sm font-bold">
+        <i className="fa-solid fa-arrow-left mr-2" />Back to stock
+      </button>
+      <Receive start={receiving} onDone={back} />
+    </div>
+  );
+
+  const list = data.items
+    .filter((i) => i.isActive !== removed && i.name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(isLow(b)) - Number(isLow(a)) || a.name.localeCompare(b.name));
   const waste = action?.type === "waste";
+  const pick = (fn) => { fn(open); setOpen(null); };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <input className={`${inp} !w-56`} placeholder="Search food" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className={primary} onClick={() => setEditing({})}>Add food</button>
-        <button className={btn} onClick={() => setRemoved(!removed)}>{removed ? "Show current" : "Show removed"}</button>
+      <div className="flex gap-2">
+        <input className={`${inp} flex-1 !min-h-[48px] !rounded-xl`} placeholder="Search food" value={q}
+          onChange={(e) => setQ(e.target.value)} />
+        <button className="min-h-[48px] shrink-0 rounded-xl bg-brand-orange px-4 text-sm font-bold text-white"
+          onClick={() => setEditing({})}>
+          <i className="fa-solid fa-plus mr-2" />Add food
+        </button>
       </div>
-      {!list.length && <p className="text-sm text-slate-400">No food here yet.</p>}
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+
+      {!list.length && <p className="text-sm text-slate-500">No food here yet.</p>}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {list.map((i) => (
-          <div key={i._id} className={`${card} space-y-2`}>
-            <div className="flex justify-between gap-2 text-sm">
-              <b>{i.name}</b>
-              <b className={i.stock <= i.reorderLevel ? "text-red-600" : ""}>{stockText(i)}</b>
-            </div>
-            <p className="text-slate-400">{num(i.stock)} {i.unit} in total</p>
-            <div className="flex flex-wrap gap-2">
-              <button className={btn} onClick={() => setEditing(i)}>Edit</button>
-              {i.isActive && <button className={btn} onClick={() => setAction({ type: "count", item: i })}>Count</button>}
-              {i.isActive && <button className={btn} onClick={() => setAction({ type: "waste", item: i })}>Record loss</button>}
-            </div>
-          </div>
+          <button key={i._id} onClick={() => setOpen(i)} className={`rounded-2xl border-2 p-3 text-left ${tone(i)}`}>
+            <span className="block text-sm font-bold">{i.name}</span>
+            <span className="block text-2xl font-extrabold">{stockText(i)}</span>
+            <span className="block text-xs font-semibold">
+              {i.stock <= 0 ? "Finished" : isLow(i) ? "Low" : `${num(i.stock)} ${i.unit}`}
+            </span>
+          </button>
         ))}
       </div>
+
+      <button className="min-h-[44px] text-sm font-bold underline" onClick={() => setRemoved(!removed)}>
+        {removed ? "Show current foods" : "Show removed foods"}
+      </button>
+
+      {open && (
+        <Modal title={`${open.name} · ${stockText(open)}`} onClose={() => setOpen(null)}>
+          <div className="space-y-2">
+            {open.isActive && (
+              <>
+                <button className={`${big} bg-brand-orange text-white`} onClick={() => pick((i) => setReceiving(i._id))}>
+                  Receive delivery
+                </button>
+                <button className={`${big} bg-brand-dark text-white`} onClick={() => pick((item) => setAction({ type: "count", item }))}>
+                  Count stock
+                </button>
+                <button className={`${big} border-2 border-red-500 text-red-700`} onClick={() => pick((item) => setAction({ type: "waste", item }))}>
+                  Record loss
+                </button>
+              </>
+            )}
+            <button className={`${big} border border-slate-300`} onClick={() => pick(setEditing)}>
+              {open.isActive ? "Edit food" : "Edit or restore"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {editing && <ItemModal item={editing} onClose={() => setEditing(null)} onSaved={load} />}
       {action && (
