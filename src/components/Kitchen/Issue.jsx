@@ -1,3 +1,4 @@
+// components/Kitchen/Issue.jsx — the full form, opened from Today
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
@@ -11,7 +12,7 @@ const studentsIn = (classes, group, ids) =>
     .reduce((n, c) => n + (group === "all" ? c.boarder + c.day + c.unmarked : c[group]), 0);
 
 const chip = (on) =>
-  `px-3 py-2 rounded-lg text-xs font-semibold border ${on ? "bg-orange-50 border-orange-500" : "bg-white border-slate-200"}`;
+  `px-4 py-2.5 rounded-xl text-sm font-bold border ${on ? "bg-brand-orange border-brand-orange text-white" : "bg-white border-slate-300"}`;
 
 const Stepper = ({ label, value, onChange }) => (
   <div className="text-xs font-semibold text-slate-600">
@@ -27,21 +28,23 @@ const Stepper = ({ label, value, onChange }) => (
 
 const fresh = { mealId: null, group: null, classes: [], extras: 0, away: 0, issuedTo: "" };
 
-export default function Issue() {
+export default function Issue({ start, onDone }) {
   const [date, setDate] = useState(today());
   const [head] = useData(`/kitchen/headcount?date=${date}`);
   const [menu] = useData(`/kitchen/menu?from=${date}`);
   const [store, reloadStore] = useData("/kitchen/items");
-  const [form, setForm] = useState(fresh);
-  const [lines, setLines] = useState([newLine()]);
+  const [form, setForm] = useState(() => ({
+    ...fresh, mealId: start?.mealId || null, extras: start?.extras || 0, away: start?.away || 0,
+  }));
+  const [lines, setLines] = useState(() => start?.lines || [newLine()]);
   const [busy, setBusy] = useState(false);
 
-  if (!head || !menu || !store) return <p className="text-sm text-slate-400">Loading…</p>;
+  if (!head || !menu || !store) return <p className="text-sm text-slate-500">Loading…</p>;
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
   const meal = head.meals.find((m) => m._id === form.mealId)
     || head.meals.find((m) => m.name === "Lunch") || head.meals[0];
-  if (!meal) return <p className="text-sm text-slate-400">Add a meal under Meals first.</p>;
+  if (!meal) return <p className="text-sm text-slate-500">Add a meal under Plan, then Meals.</p>;
 
   const group = !head.showChooser ? "all"
     : form.group || (meal.defaultGroup === "none" ? "all" : meal.defaultGroup);
@@ -71,8 +74,10 @@ export default function Issue() {
       await API.post("/kitchen/issue", {
         date, mealId: meal._id, group, classes: form.classes, extras: form.extras,
         away: form.away, issuedTo: form.issuedTo, lines: ready,
+        once: Boolean(start?.once && meal._id === start.mealId && date === today()),
       });
       toast.success("Food issued");
+      if (onDone) return onDone();
       setForm(fresh);
       setLines([newLine()]);
       reloadStore();
@@ -106,7 +111,7 @@ export default function Issue() {
           <div className="grid grid-cols-3 gap-2">
             {["boarder", "day", "all"].map((g) => (
               <button key={g} aria-pressed={group === g} onClick={() => set({ group: g })}
-                className={`rounded-xl border-2 p-3 text-center ${group === g ? "border-orange-500 bg-orange-50" : "border-slate-200"}`}>
+                className={`rounded-xl border-2 p-3 text-center ${group === g ? "border-brand-orange bg-brand-orange-light" : "border-slate-200"}`}>
                 <span className="block text-[11px] font-semibold text-slate-600">{GROUP_LABELS[g]}</span>
                 <b className="text-2xl">{studentsIn(head.classes, g, form.classes)}</b>
               </button>
@@ -129,7 +134,7 @@ export default function Issue() {
           <Stepper label="Staff and visitors" value={form.extras} onChange={(extras) => set({ extras })} />
           <Stepper label="Students away" value={form.away} onChange={(away) => set({ away })} />
         </div>
-        <p className="text-sm">Cooking for <b className="text-xl text-orange-600">{eaters}</b></p>
+        <p className="text-sm">Cooking for <b className="text-2xl text-brand-orange">{eaters}</b></p>
       </section>
 
       <section className="space-y-3">
@@ -142,7 +147,7 @@ export default function Issue() {
         <Field label="Issued to (cook)">
           <input className={inp} value={form.issuedTo} onChange={(e) => set({ issuedTo: e.target.value })} />
         </Field>
-        <button className={`${primary} w-full`} disabled={busy} onClick={submit}>
+        <button className={`${primary} w-full !py-3 !text-base`} disabled={busy} onClick={submit}>
           {busy ? "Saving…" : "Issue food"}
         </button>
       </section>
