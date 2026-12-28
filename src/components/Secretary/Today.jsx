@@ -7,7 +7,7 @@ import { useDesk, GateVisitorActions, errorText } from "./DeskProvider";
 
 const nice = (d) => new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
-export default function Today({ openRecords }) {
+export default function Today({ openRecords, openStudio }) {
   const { user } = useAuth();
   const { waiting, stamp } = useDesk();
   const [data, setData] = useState(null);
@@ -17,15 +17,17 @@ export default function Today({ openRecords }) {
   }, [stamp]);
 
   const stats = data && [
-    ["Enquiries pending", data.stats.enquiries, "enquiry"],
-    ["Visitors inside", data.stats.inside, "visitor"],
-    ["Messages to deliver", data.stats.messages, "message"],
+    ["Enquiries pending", data.stats.enquiries, () => openRecords("enquiry")],
+    ["Visitors inside", data.stats.inside, () => openRecords("visitor")],
+    ["Letters to prepare", data.stats.drafts, openStudio],
+    ["Messages to deliver", data.stats.messages, () => openRecords("message")],
   ];
   const lists = [
     ["Appointments", data?.appointments, "appointment"],
     ["Meetings", data?.meetings, "meeting"],
     ["Tasks and follow-ups", data?.tasks, "task"],
   ];
+  const quick = "rounded-full bg-white text-brand-dark text-sm font-bold px-4 py-2";
 
   return (
     <div className="space-y-4">
@@ -34,9 +36,11 @@ export default function Today({ openRecords }) {
         <h2 className="text-2xl font-black">Welcome, {user?.fullName?.split(" ")[0]}</h2>
         <div className="flex flex-wrap gap-2 mt-3">
           {[["visitor", "Register visitor"], ["meeting", "Schedule meeting"], ["enquiry", "New enquiry"]].map(([k, t]) => (
-            <button key={k} onClick={() => openRecords(k, true)}
-              className="rounded-full bg-brand-orange hover:bg-brand-orange-hover text-sm font-bold px-4 py-2">{t}</button>
+            <button key={k} onClick={() => openRecords(k, true)} className={quick}>{t}</button>
           ))}
+          <button onClick={openStudio} className="rounded-full bg-brand-orange hover:bg-brand-orange-hover text-sm font-bold px-4 py-2">
+            Create document
+          </button>
         </div>
       </header>
 
@@ -49,9 +53,9 @@ export default function Today({ openRecords }) {
 
       {!data ? <Empty>Loading…</Empty> : (
         <>
-          <div className="grid grid-cols-3 gap-3">
-            {stats.map(([label, n, k]) => (
-              <button key={k} onClick={() => openRecords(k)} className={`${card} text-left`}>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {stats.map(([label, n, go]) => (
+              <button key={label} onClick={go} className={`${card} text-left`}>
                 <b className="block text-3xl">{n}</b><small>{label}</small>
               </button>
             ))}
