@@ -6,12 +6,14 @@ import WorkAsSwitcher from "../components/WorkAsSwitcher";
 import DeskProvider from "../components/Secretary/DeskProvider";
 import Today from "../components/Secretary/Today";
 import Records from "../components/Secretary/Records";
+import More from "../components/Secretary/More";
 import Studio from "../components/Studio/Studio";
 
 const TABS = [
   { key: "today", label: "Today", short: "Today", icon: "fa-house" },
   { key: "studio", label: "Document studio", short: "Studio", icon: "fa-file-pen" },
   { key: "records", label: "Office records", short: "Records", icon: "fa-clipboard-list" },
+  { key: "more", label: "More", short: "More", icon: "fa-bars" },
 ];
 
 export default function SecretaryDashboard() {
@@ -33,9 +35,10 @@ export default function SecretaryDashboard() {
       }>
       <DeskProvider>
         <div className="pb-16 md:pb-0">
-          {tab === "today" && <Today openRecords={openRecords} />}
+          {tab === "today" && <Today openRecords={openRecords} openStudio={() => setTab("studio")} />}
           {tab === "studio" && <Studio area="desk" />}
           {tab === "records" && <Records kind={kind} setKind={setKind} startNew={startNew} onStarted={started} />}
+          {tab === "more" && <More />}
         </div>
       </DeskProvider>
       <BottomNav items={TABS} activeTab={tab} onChange={setTab} />
