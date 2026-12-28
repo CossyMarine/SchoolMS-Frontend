@@ -51,10 +51,11 @@ export default function DashboardShell({
                 )}
                 <button
                   onClick={() => { onTabChange(item.key); setSidebarOpen(false); }}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border-l-[3px] text-left ${
+                  aria-current={activeTab === item.key ? "page" : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left ${
                     activeTab === item.key
-                      ? "bg-orange-50 text-slate-900 font-semibold border-orange-500"
-                      : "text-slate-600 font-medium border-transparent hover:bg-slate-100"
+                      ? "bg-orange-100 text-orange-800 font-semibold"
+                      : "text-slate-600 font-medium hover:bg-slate-100"
                   }`}
                 >
                   <i className={`fa-solid ${item.icon} w-5 text-center`} />
@@ -64,24 +65,26 @@ export default function DashboardShell({
             ))}
           </nav>
 
-          <div className="p-4 border-t border-[#EFE4DA] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center text-xs">
-              {initials}
+          {onLogout && (
+            <div className="p-4 border-t border-[#EFE4DA] flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center text-xs">
+                {initials}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{userName}</p>
+                <p className="text-[11px] text-slate-500 truncate capitalize">{userSubtitle}</p>
+              </div>
+              <button onClick={onLogout} title="Log out" className="text-slate-400 hover:text-orange-600">
+                <i className="fa-solid fa-right-from-bracket" />
+              </button>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{userName}</p>
-              <p className="text-[11px] text-slate-500 truncate capitalize">{userSubtitle}</p>
-            </div>
-            <button onClick={onLogout} title="Log out" className="text-slate-400 hover:text-orange-600">
-              <i className="fa-solid fa-right-from-bracket" />
-            </button>
-          </div>
+          )}
         </div>
       </aside>
 
       <div className="md:ml-64 min-h-screen">
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#EFE4DA] px-4 md:px-6 py-3 flex items-center gap-3 print:hidden">
-          <button className="md:hidden text-slate-600" onClick={() => setSidebarOpen(true)}>
+          <button className="md:hidden text-slate-600" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
             <i className="fa-solid fa-bars text-lg" />
           </button>
           {headerSlot ?? <h1 className="font-bold text-sm flex-1 truncate">{activeLabel}</h1>}
