@@ -1,3 +1,4 @@
+// src/pages/AdminDashboard.jsx
 import { useEffect, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import API from "../api/axios";
@@ -54,7 +55,7 @@ const savedTab = () => {
 };
 
 export default function AdminDashboard() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [tab, setTab] = useState(savedTab);
   const [classId, setClassId] = useState("");
   const [classes, setClasses] = useState([]);
@@ -81,7 +82,6 @@ export default function AdminDashboard() {
       onTabChange={setTab}
       userName={user?.fullName}
       userSubtitle="School Administrator"
-      onLogout={logout}
     >
       {tab === "overview" && (
         <OverviewTab classes={classes} classId={classId} onClassChange={setClassId}
