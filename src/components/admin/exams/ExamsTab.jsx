@@ -1,3 +1,4 @@
+// components/admin/exams/ExamsTab.jsx — four tabs instead of eleven buttons
 import { useState } from "react";
 import ExamBoard from "./ExamBoard";
 import NewExam from "./NewExam";
@@ -12,27 +13,61 @@ import Analytics from "./Analytics";
 import ReportSettings from "./ReportSettings";
 import { Chip } from "./examKit";
 
-const VIEWS = [
-  ["exams", "Exams"], ["new", "+ Create exam"], ["setup", "Marking rules"], ["rubrics", "Rubrics"],
-  ["rules", "Result rules"], ["marks", "Marks entry"], ["submissions", "Submissions"], ["board", "Broadsheet"],
-  ["analysis", "Paper analysis"], ["analytics", "Analytics"], ["reports", "Report settings"],
+const TABS = [
+  { key: "exams", label: "Exams", icon: "fa-file-lines", views: [] },
+  { key: "marks", label: "Marks", icon: "fa-pen", views: [
+    ["Marks entry", MarksEntry], ["Submissions", Submissions], ["Broadsheet", Broadsheet],
+  ] },
+  { key: "results", label: "Results", icon: "fa-chart-column", views: [
+    ["Paper analysis", PaperAnalysis], ["Analytics", Analytics], ["Report settings", ReportSettings],
+  ] },
+  { key: "setup", label: "Setup", icon: "fa-sliders", views: [
+    ["Marking rules", ExamSetup], ["Result rules", ResultRules], ["Rubrics", Rubrics],
+  ] },
 ];
-const SCREENS = {
-  setup: ExamSetup, rubrics: Rubrics, rules: ResultRules, marks: MarksEntry, submissions: Submissions,
-  board: Broadsheet, analysis: PaperAnalysis, analytics: Analytics, reports: ReportSettings,
-};
 
 export default function ExamsTab() {
-  const [view, setView] = useState("exams");
-  const View = SCREENS[view];
+  const [tab, setTab] = useState("exams");
+  const [view, setView] = useState("");
+  const [creating, setCreating] = useState(false);
+  const { views } = TABS.find((t) => t.key === tab);
+  const View = views.find(([label]) => label === view)?.[1];
+
+  const openTab = (t) => { setTab(t.key); setView(t.views[0]?.[0] || ""); setCreating(false); };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2 print:hidden">
-        {VIEWS.map(([key, label]) => <Chip key={key} on={view === key} onClick={() => setView(key)}>{label}</Chip>)}
+      <div className="flex items-center justify-between gap-2 print:hidden">
+        <h2 className="text-2xl font-extrabold text-brand-dark">Exams</h2>
+        <button onClick={() => { setTab("exams"); setCreating(true); }}
+          className="min-h-[48px] rounded-xl bg-[#D9430F] px-4 text-sm font-bold text-white">
+          <i className="fa-solid fa-plus mr-2" />New exam
+        </button>
       </div>
-      {view === "exams" && <ExamBoard onCreate={() => setView("new")} />}
-      {view === "new" && <NewExam onDone={() => setView("exams")} />}
+
+      <div className="grid grid-cols-4 gap-1 rounded-2xl bg-brand-dark p-1.5 print:hidden">
+        {TABS.map((t) => (
+          <button key={t.key} onClick={() => openTab(t)} aria-pressed={tab === t.key}
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[52px] rounded-xl text-xs sm:text-sm font-bold ${
+              tab === t.key ? "bg-brand-orange text-white" : "text-white/80"}`}>
+            <i className={`fa-solid ${t.icon} text-base`} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {views.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1 print:hidden">
+          {views.map(([label]) => (
+            <span key={label} className="shrink-0">
+              <Chip on={view === label} onClick={() => setView(label)}>{label}</Chip>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {tab === "exams" && !creating && <ExamBoard onCreate={() => setCreating(true)} />}
+      {tab === "exams" && creating && <NewExam onDone={() => setCreating(false)} />}
       {View && <View />}
     </div>
   );
