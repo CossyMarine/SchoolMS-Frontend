@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+// components/Secretary/SecretaryAdmin.jsx — the whole secretary desk inside admin
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
-import { alt, btn, card, inp, Chips, Empty } from "../Gate/GateUI";
-import AuditLog from "./AuditLog";
-import { errorText } from "./DeskProvider";
+import { card, inp, Empty } from "../Gate/GateUI";
+import Studio from "../Studio/Studio";
+import DeskProvider, { errorText } from "./DeskProvider";
+import Today from "./Today";
+import Records from "./Records";
+import More from "./More";
 
 function Access() {
   const [staff, setStaff] = useState(null);
@@ -55,16 +58,41 @@ function Access() {
   );
 }
 
+const TABS = [
+  ["today", "Today", "fa-house"],
+  ["studio", "Studio", "fa-file-pen"],
+  ["records", "Records", "fa-clipboard-list"],
+  ["more", "More", "fa-bars"],
+  ["access", "Access", "fa-key"],
+];
+
 export default function SecretaryAdmin() {
-  const [view, setView] = useState("Access");
-  const navigate = useNavigate();
+  const [tab, setTab] = useState("today");
+  const [kind, setKind] = useState("enquiry");
+  const [startNew, setStartNew] = useState(false);
+  const started = useCallback(() => setStartNew(false), []);
+  const openRecords = (k, create = false) => { setKind(k); setStartNew(create); setTab("records"); };
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Chips list={["Access", "Activity log"]} value={view} onChange={setView} />
-        <button className={view === "Access" ? btn : alt} onClick={() => navigate("/secretary")}>Open secretary portal</button>
+    <DeskProvider>
+      <div className="space-y-4">
+        <div className="grid grid-cols-5 gap-1 rounded-2xl bg-brand-dark p-1.5 print:hidden">
+          {TABS.map(([key, label, icon]) => (
+            <button key={key} onClick={() => setTab(key)} aria-pressed={tab === key}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 min-h-[52px] rounded-xl text-[11px] sm:text-sm font-bold ${
+                tab === key ? "bg-brand-orange text-white" : "text-white/80"}`}>
+              <i className={`fa-solid ${icon} text-base`} />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "today" && <Today openRecords={openRecords} openStudio={() => setTab("studio")} />}
+        {tab === "studio" && <Studio area="desk" />}
+        {tab === "records" && <Records kind={kind} setKind={setKind} startNew={startNew} onStarted={started} />}
+        {tab === "more" && <More />}
+        {tab === "access" && <Access />}
       </div>
-      {view === "Access" ? <Access /> : <AuditLog />}
-    </div>
+    </DeskProvider>
   );
 }
