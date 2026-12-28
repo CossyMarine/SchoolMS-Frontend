@@ -20,6 +20,7 @@ import LibraryHub from "../components/library/LibraryHub";
 import SportsHub from "../components/sports/SportsHub";
 import KitchenHub from "../components/Kitchen/KitchenHub";
 import GateHub from "../components/Gate/GateHub";
+import SecretaryAdmin from "../components/Secretary/SecretaryAdmin";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "fa-chart-pie" },
@@ -34,13 +35,17 @@ const NAV_ITEMS = [
   { key: "sports", label: "Sports", icon: "fa-futbol", group: "Academics" },
   { key: "kitchen", label: "Kitchen", icon: "fa-utensils", group: "Academics" },
   { key: "gate", label: "Gate", icon: "fa-door-open", group: "Academics" },
+  { key: "secretary", label: "Secretary", icon: "fa-file-pen", group: "Communication" },
   { key: "fees", label: "Fees & Arrears", icon: "fa-wallet", group: "Finance" },
   { key: "messages", label: "Messages", icon: "fa-paper-plane", group: "Communication" },
   { key: "notices", label: "Staff Notices", icon: "fa-clipboard", group: "Communication" },
   { key: "announcements", label: "Announcements", icon: "fa-bullhorn", group: "Communication" },
   { key: "events", label: "Events", icon: "fa-calendar-check", group: "Communication" },
   { key: "settings", label: "Settings", icon: "fa-gear", group: "System" },
-];
+].sort((a, b) => {
+  const order = [undefined, "People", "Academics", "Finance", "Communication", "System"];
+  return order.indexOf(a.group) - order.indexOf(b.group);
+});
 
 // remembered so a reload (common on phones) returns to the same section
 const savedTab = () => {
@@ -100,6 +105,7 @@ export default function AdminDashboard() {
       {tab === "sports" && <SportsHub />}
       {tab === "kitchen" && <KitchenHub />}
       {tab === "gate" && <GateHub />}
+      {tab === "secretary" && <SecretaryAdmin />}
       {tab === "settings" && <SettingsTab />}
     </DashboardShell>
   );
