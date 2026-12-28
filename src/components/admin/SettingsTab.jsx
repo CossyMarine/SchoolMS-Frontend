@@ -1,18 +1,19 @@
 // src/components/admin/SettingsTab.jsx
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
 import { useAuth } from "../../hooks/useAuth";
 import AdmissionSettingsModal from "./AdmissionSettingsModal";
 import AcademicYearsSection from "./settings/AcademicYearsSection";
+import AccountCard from "./settings/AccountCard";
 import ActivityLogSection from "./settings/ActivityLogSection";
 
-const card = "bg-white rounded-xl border border-slate-200";
-const lbl = "block text-[11px] font-bold uppercase text-slate-600 mb-1";
+const card = "bg-white rounded-2xl border border-slate-200";
+const lbl = "block text-sm font-semibold text-slate-700 mb-1";
 const inp =
-  "w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:border-orange-500";
+  "w-full px-3 py-2.5 border border-slate-300 rounded-xl text-base bg-white focus:outline-none focus:border-orange-500";
 const saveBtn =
-  "px-4 py-2 text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white rounded-lg disabled:opacity-60";
+  "min-h-[44px] px-5 text-sm font-bold bg-orange-600 hover:bg-orange-700 text-white rounded-xl disabled:opacity-60";
 
 const SECTIONS = [
   { key: "profile", label: "School profile", icon: "fa-school" },
@@ -27,6 +28,7 @@ export default function SettingsTab() {
   const [section, setSection] = useState("profile");
   const [school, setSchool] = useState(null);
   const [error, setError] = useState("");
+  const contentRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -40,46 +42,54 @@ export default function SettingsTab() {
 
   useEffect(() => { load(); }, [load]);
 
+  const open = (key) => {
+    setSection(key);
+    requestAnimationFrame(() => contentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-2xl font-bold">Settings</h2>
-        <p className="text-xs text-slate-500">School profile, academic calendar, grading and security. Fees are set up under Fees &amp; Arrears → Fee Setup.</p>
-      </div>
+    <div className="space-y-4">
+      <h2 className="text-2xl font-bold">Settings</h2>
 
-      <div className="grid md:grid-cols-[210px_1fr] gap-5 items-start">
-        <nav className={`${card} p-2 flex md:flex-col gap-1 overflow-x-auto`}>
-          {SECTIONS.map((s) => (
-            <button
-              key={s.key}
-              onClick={() => setSection(s.key)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap text-left ${
-                section === s.key ? "bg-orange-50 text-orange-600" : "text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <i className={`fa-solid ${s.icon} w-4 text-center`} />
-              {s.label}
-            </button>
-          ))}
-        </nav>
+      <AccountCard onPassword={() => open("security")} />
 
-        <div className="min-w-0">
-          {section === "activity" ? (
-            <ActivityLogSection />
-          ) : error && !school ? (
-            <div className={`${card} p-10 text-center text-sm text-red-600`}>{error}</div>
-          ) : !school ? (
-            <div className={`${card} p-10 text-center text-sm text-slate-400`}>Loading settings…</div>
-          ) : (
-            <>
-              {section === "profile" && <ProfileSection key={school.updatedAt} school={school} onSaved={load} />}
-              {section === "academic" && <AcademicYearsSection school={school} onChanged={load} />}
-              {section === "admissions" && <AdmissionsSection school={school} onChanged={load} />}
-              {section === "grading" && <GradingSection key={school.updatedAt} school={school} onSaved={load} />}
-              {section === "security" && <SecuritySection />}
-            </>
-          )}
-        </div>
+      <nav className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {SECTIONS.map((s) => (
+          <button
+            key={s.key}
+            onClick={() => open(s.key)}
+            aria-current={section === s.key ? "page" : undefined}
+            className={`flex items-center gap-3 p-3 min-h-[64px] rounded-2xl border text-sm font-semibold text-left ${
+              section === s.key
+                ? "bg-orange-100 border-orange-200 text-orange-900"
+                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${section === s.key ? "bg-orange-600 text-white" : "bg-slate-100"}`}>
+              <i className={`fa-solid ${s.icon}`} />
+            </span>
+            {s.label}
+          </button>
+        ))}
+      </nav>
+
+      <div ref={contentRef} className="min-w-0 scroll-mt-16">
+        {section === "activity" ? (
+          <ActivityLogSection />
+        ) : section === "security" ? (
+          <SecuritySection />
+        ) : error && !school ? (
+          <div className={`${card} p-10 text-center text-sm text-red-600`}>{error}</div>
+        ) : !school ? (
+          <div className={`${card} p-10 text-center text-sm text-slate-500`}>Loading settings…</div>
+        ) : (
+          <>
+            {section === "profile" && <ProfileSection key={school.updatedAt} school={school} onSaved={load} />}
+            {section === "academic" && <AcademicYearsSection school={school} onChanged={load} />}
+            {section === "admissions" && <AdmissionsSection school={school} onChanged={load} />}
+            {section === "grading" && <GradingSection key={school.updatedAt} school={school} onSaved={load} />}
+          </>
+        )}
       </div>
     </div>
   );
@@ -88,10 +98,19 @@ export default function SettingsTab() {
 function Section({ title, sub, children }) {
   return (
     <div className={`${card} p-5`}>
-      <h3 className="font-bold text-sm">{title}</h3>
-      {sub && <p className="text-xs text-slate-500">{sub}</p>}
+      <h3 className="font-bold text-lg">{title}</h3>
+      {sub && <p className="text-sm text-slate-500">{sub}</p>}
       <div className="mt-4">{children}</div>
     </div>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className={lbl}>{label}</span>
+      {children}
+    </label>
   );
 }
 
@@ -140,26 +159,25 @@ function ProfileSection({ school, onSaved }) {
     <Section title="School profile" sub="Shown on the public landing page, receipts and reports.">
       <form onSubmit={save} className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className={lbl}>School name</label>
+          <Field label="School name">
             <input value={form.name} onChange={set("name")} className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Motto</label>
+          </Field>
+          <Field label="Motto">
             <input value={form.motto} onChange={set("motto")} placeholder="e.g. Excellence in all we do" className={inp} />
-          </div>
+          </Field>
         </div>
 
         <div>
-          <label className={lbl}>School type</label>
+          <p className={lbl}>School type</p>
           <div className="flex flex-wrap gap-2">
             {TYPES.map(([key, label]) => (
               <button
                 type="button"
                 key={key}
                 onClick={() => toggleType(key)}
-                className={`px-3 py-1.5 rounded-full border text-xs font-semibold ${
-                  types.includes(key) ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
+                aria-pressed={types.includes(key)}
+                className={`px-4 py-2 rounded-full border text-sm font-semibold ${
+                  types.includes(key) ? "bg-orange-600 border-orange-600 text-white" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 {label}
@@ -169,45 +187,39 @@ function ProfileSection({ school, onSaved }) {
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className={lbl}>Phone</label>
+          <Field label="Phone">
             <input type="tel" value={form.phone} onChange={set("phone")} className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Email</label>
+          </Field>
+          <Field label="Email">
             <input type="email" value={form.email} onChange={set("email")} className={inp} />
-          </div>
+          </Field>
         </div>
 
-        <div>
-          <label className={lbl}>Address</label>
+        <Field label="Address">
           <input value={form.address} onChange={set("address")} className={inp} />
-        </div>
+        </Field>
 
-        <div>
-          <label className={lbl}>Logo URL</label>
+        <Field label="Logo URL">
           <div className="flex items-center gap-3">
             <input value={form.logoUrl} onChange={set("logoUrl")} placeholder="https://…" className={inp} />
             {form.logoUrl && (
-              <img src={form.logoUrl} alt="" className="w-10 h-10 rounded-lg object-contain border border-slate-200" onError={(e) => (e.currentTarget.style.display = "none")} />
+              <img key={form.logoUrl} src={form.logoUrl} alt="" className="w-11 h-11 rounded-xl object-contain border border-slate-200" onError={(e) => (e.currentTarget.style.display = "none")} />
             )}
           </div>
-        </div>
+        </Field>
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className={lbl}>Vision</label>
+          <Field label="Vision">
             <textarea rows={3} value={form.vision} onChange={set("vision")} className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Mission</label>
+          </Field>
+          <Field label="Mission">
             <textarea rows={3} value={form.mission} onChange={set("mission")} className={inp} />
-          </div>
+          </Field>
         </div>
 
-        <div className="flex justify-end pt-2 border-t border-slate-200">
-          <button type="submit" disabled={saving} className={saveBtn}>{saving ? "Saving…" : "Save profile"}</button>
-        </div>
+        <button type="submit" disabled={saving} className={`${saveBtn} w-full sm:w-auto`}>
+          {saving ? "Saving…" : "Save profile"}
+        </button>
       </form>
     </Section>
   );
@@ -223,12 +235,12 @@ function AdmissionsSection({ school, onChanged }) {
 
   return (
     <Section title="Admissions" sub="Controls how the admission form behaves.">
-      <dl className="divide-y divide-slate-100 text-xs">
-        <div className="flex justify-between py-2.5"><dt className="text-slate-500">Gender at admission</dt><dd className="font-semibold">{gender}</dd></div>
-        <div className="flex justify-between py-2.5"><dt className="text-slate-500">Dorm assignment</dt><dd className="font-semibold">{dorm}</dd></div>
+      <dl className="divide-y divide-slate-100 text-sm">
+        <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">Gender at admission</dt><dd className="font-semibold text-right">{gender}</dd></div>
+        <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">Dorm assignment</dt><dd className="font-semibold text-right">{dorm}</dd></div>
       </dl>
       <button onClick={() => setOpen(true)} className={`${saveBtn} mt-4`}>
-        <i className="fa-solid fa-sliders mr-1.5" />Configure admissions &amp; dorms
+        <i className="fa-solid fa-sliders mr-2" />Configure admissions &amp; dorms
       </button>
       {open && (
         <AdmissionSettingsModal
@@ -281,7 +293,7 @@ function GradingSection({ school, onSaved }) {
   };
 
   return (
-    <form onSubmit={save} className="space-y-5">
+    <form onSubmit={save} className="space-y-4">
       <Section title="Grading system" sub="Applies to marks entered from now on. Marks already entered keep the grade they were given.">
         <div className="grid sm:grid-cols-2 gap-3">
           {GRADING.map((g) => (
@@ -289,43 +301,44 @@ function GradingSection({ school, onSaved }) {
               type="button"
               key={g.key}
               onClick={() => setGrading(g.key)}
-              className={`text-left rounded-xl border p-4 ${
-                grading === g.key ? "border-orange-400 ring-2 ring-orange-200 bg-orange-50/40" : "border-slate-200 hover:bg-slate-50"
+              aria-pressed={grading === g.key}
+              className={`text-left rounded-2xl border p-4 ${
+                grading === g.key ? "border-orange-400 ring-2 ring-orange-200 bg-orange-50" : "border-slate-200 hover:bg-slate-50"
               }`}
             >
-              <p className="text-sm font-bold">{g.title}</p>
-              <p className="text-[11px] text-slate-500 mt-1">{g.desc}</p>
+              <p className="text-base font-bold">{g.title}</p>
+              <p className="text-sm text-slate-500 mt-1">{g.desc}</p>
             </button>
           ))}
         </div>
       </Section>
 
       <Section title="Admission number format" sub="Used when admission numbers are auto-generated. Existing students keep their numbers.">
-        <input value={format} onChange={(e) => setFormat(e.target.value)} className={inp} placeholder="ADM-{YEAR}-{SEQ:3}" />
-        <div className="flex flex-wrap gap-2 mt-2">
+        <input value={format} onChange={(e) => setFormat(e.target.value)} className={inp} placeholder="ADM-{YEAR}-{SEQ:3}" aria-label="Admission number format" />
+        <div className="flex flex-wrap gap-2 mt-3">
           {["{YEAR}", "{SEQ}", "{SEQ:3}", "{SEQ:4}"].map((t) => (
             <button
               type="button"
               key={t}
               onClick={() => setFormat((f) => f + t)}
-              className="text-[11px] font-mono font-semibold px-2 py-1 border border-slate-300 rounded-lg hover:bg-slate-50"
+              className="text-sm font-mono font-semibold px-3 py-2 border border-slate-300 rounded-xl hover:bg-slate-50"
             >
               + {t}
             </button>
           ))}
-          <button type="button" onClick={() => setFormat("ADM-{YEAR}-{SEQ:3}")} className="text-[11px] font-semibold px-2 py-1 text-orange-600">
+          <button type="button" onClick={() => setFormat("ADM-{YEAR}-{SEQ:3}")} className="text-sm font-semibold px-3 py-2 text-orange-700">
             Reset
           </button>
         </div>
-        <p className="text-xs text-slate-500 mt-3">
-          Preview: <b className="font-mono text-slate-800">{previewAdmission(format, year)}</b>
-          <span className="text-slate-400"> · {"{SEQ:3}"} pads to 3 digits (007)</span>
+        <p className="text-sm text-slate-500 mt-3">
+          Preview: <b className="font-mono text-slate-900">{previewAdmission(format, year)}</b>
+          <span className="block">{"{SEQ:3}"} pads to 3 digits (007)</span>
         </p>
       </Section>
 
-      <div className="flex justify-end">
-        <button type="submit" disabled={saving} className={saveBtn}>{saving ? "Saving…" : "Save changes"}</button>
-      </div>
+      <button type="submit" disabled={saving} className={`${saveBtn} w-full sm:w-auto`}>
+        {saving ? "Saving…" : "Save changes"}
+      </button>
     </form>
   );
 }
@@ -356,22 +369,18 @@ function SecuritySection() {
   };
 
   return (
-    <Section title="Security" sub={`Signed in as ${user?.fullName || "admin"}${user?.email ? ` · ${user.email}` : user?.phone ? ` · ${user.phone}` : ""}`}>
+    <Section title="Change password" sub={`Signed in as ${user?.fullName || "admin"}`}>
       <form onSubmit={save} className="space-y-4 max-w-sm">
-        <div>
-          <label className={lbl}>Current password</label>
+        <Field label="Current password">
           <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={inp} />
-        </div>
-        <div>
-          <label className={lbl}>New password</label>
+        </Field>
+        <Field label="New password (at least 8 characters)">
           <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} className={inp} />
-          <p className="text-[10px] text-slate-400 mt-1">At least 8 characters.</p>
-        </div>
-        <div>
-          <label className={lbl}>Confirm new password</label>
+        </Field>
+        <Field label="Confirm new password">
           <input type="password" autoComplete="new-password" value={confirmNext} onChange={(e) => setConfirmNext(e.target.value)} className={inp} />
-        </div>
-        <button type="submit" disabled={saving || !current || !next} className={saveBtn}>
+        </Field>
+        <button type="submit" disabled={saving || !current || !next} className={`${saveBtn} w-full`}>
           {saving ? "Updating…" : "Update password"}
         </button>
       </form>
