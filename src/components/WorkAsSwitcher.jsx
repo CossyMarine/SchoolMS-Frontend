@@ -4,7 +4,7 @@ import API from "../api/axios";
 import { routeForUser } from "../utils/routeForUser";
 
 // which module records a switch into or out of each extra dashboard
-const SWITCH_LOGS = { kitchen: "/kitchen/switch", sports: "/sports/switch", librarian: "/library/switch", gate: "/gate/switch" };
+const SWITCH_LOGS = { kitchen: "/kitchen/switch", sports: "/sports/switch", librarian: "/library/switch", gate: "/gate/switch", secretary: "/secretary/switch" };
 
 export default function WorkAsSwitcher({ current }) {
   const navigate = useNavigate();
