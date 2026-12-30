@@ -6,6 +6,7 @@ import { oops } from "../library/kit";
 import Issue from "./Issue";
 import Receive from "./Receive";
 import { useData, stockText, num, newLine } from "./parts";
+import { mealFood } from "./mealPlan";
 
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
@@ -30,10 +31,28 @@ const Row = ({ left, right }) => (
 );
 const big = "min-h-[48px] rounded-xl px-4 font-bold disabled:opacity-60";
 
+function Counter({ label, value, step, onChange }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <button aria-label={`${step} fewer ${label}`} className={`${big} bg-white text-brand-dark`}
+        onClick={() => onChange(Math.max(0, (Number(value) || 0) - step))}>−{step}</button>
+      <label className="text-center text-sm font-bold">
+        <input type="number" min="0" inputMode="numeric" value={value}
+          onChange={(e) => onChange(e.target.value === "" ? "" : Math.max(0, Math.floor(Number(e.target.value))))}
+          className="w-32 bg-transparent text-center text-4xl font-extrabold border-b-2 border-white/60 focus:outline-none focus:border-white" />
+        <span className="block">{label}</span>
+      </label>
+      <button aria-label={`${step} more ${label}`} className={`${big} bg-white text-brand-dark`}
+        onClick={() => onChange((Number(value) || 0) + step)}>+{step}</button>
+    </div>
+  );
+}
+
 export default function Today() {
   const [data, load] = useData("/kitchen/overview");
   const [picked, setPicked] = useState(null);
-  const [counts, setCounts] = useState({}); // changed headcount per meal
+  const [counts, setCounts] = useState({}); // changed student count per meal
+  const [staffCounts, setStaffCounts] = useState({}); // changed staff count per meal
   const [qty, setQty] = useState({});
   const [busy, setBusy] = useState("");
   const [panel, setPanel] = useState(null); // { type: "issue" | "receive", start }
@@ -46,7 +65,7 @@ export default function Today() {
 
   if (!data) return <p className="text-sm text-slate-500">Loading…</p>;
 
-  const back = () => { setPanel(null); setCounts({}); load(); };
+  const back = () => { setPanel(null); setCounts({}); setStaffCounts({}); load(); };
   if (panel) return (
     <div className="space-y-4">
       <button onClick={back} className={`${big} bg-white border border-slate-300 text-sm`}>
@@ -56,17 +75,23 @@ export default function Today() {
     </div>
   );
 
-  const meals = data.meals.filter((m) => m.group !== "none");
+  const meals = data.meals.filter((m) => m.group !== "none" || m.staffEaters > 0 || m.issued);
   const meal = meals.find((m) => m.mealId === picked) || (meals.length ? currentMeal(meals) : null);
-  const typed = meal ? counts[meal.mealId] ?? meal.eaters : 0;
-  const eaters = Number(typed) || 0;
-  const setEaters = (v) => setCounts({ ...counts, [meal.mealId]: v });
-  const extras = meal ? Math.max(0, eaters - meal.eaters) : 0;
-  const away = meal ? Math.max(0, meal.eaters - eaters) : 0;
-  const lines = (meal?.dish?.per100 || [])
-    .filter((l) => l.item)
-    .map((l) => ({ item: l.item, qty: num((l.qty * eaters) / 100) }));
+  const hasStudents = meal && meal.group !== "none";
+  const planned = hasStudents ? meal.eaters : 0;
+  const typed = meal ? counts[meal.mealId] ?? planned : 0;
+  const typedStaff = meal ? staffCounts[meal.mealId] ?? meal.staffEaters : 0;
+  const students = Number(typed) || 0;
+  const staff = Number(typedStaff) || 0;
+  const eaters = students + staff;
+  const extras = Math.max(0, students - planned);
+  const away = Math.max(0, planned - students);
+  const { lines, ready } = mealFood(meal, students, staff);
   const short = lines.filter((l) => l.qty > l.item.stock);
+  const title = !meal ? ""
+    : meal.staffMode !== "own" ? meal.dish?.name || "No dish planned"
+    : [hasStudents && `Students: ${meal.dish?.name || "no dish"}`,
+      `Staff: ${meal.staffDish?.name || "no dish"}`].filter(Boolean).join(" · ");
 
   const run = async (id, request) => {
     setBusy(id);
@@ -81,7 +106,7 @@ export default function Today() {
     setPicked(meal.mealId); // stay here so Undo is in reach
     run("issue", async () => {
       await API.post("/kitchen/issue", {
-        date: data.date, mealId: meal.mealId, group: meal.group, classes: [], extras, away,
+        date: data.date, mealId: meal.mealId, group: meal.group, classes: [], extras, away, staff,
         lines: lines.map((l) => ({ item: l.item._id, qty: l.qty })), once: true,
       });
       toast.success(`${meal.name} issued`);
@@ -96,7 +121,7 @@ export default function Today() {
   const details = () => setPanel({
     type: "issue",
     start: {
-      mealId: meal.mealId, extras, away, once: !meal.issued,
+      mealId: meal.mealId, group: meal.group, extras, away, staff, once: !meal.issued,
       lines: !meal.issued && lines.length ? lines.map((l) => newLine(l.item._id, l.qty)) : null,
     },
   });
@@ -114,7 +139,7 @@ export default function Today() {
     <div className="space-y-5 max-w-3xl">
       <p className="text-sm font-bold text-slate-600">
         {new Date(`${data.date}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-        {" · "}{data.students} students
+        {" · "}{data.students} students · {data.staff} staff
       </p>
 
       {!meal ? (
@@ -134,7 +159,7 @@ export default function Today() {
           </div>
 
           <div className="rounded-2xl bg-[#D9430F] p-4 text-white space-y-3">
-            <p className="text-2xl font-extrabold">{meal.dish?.name || "No dish planned"}</p>
+            <p className="text-2xl font-extrabold">{title}</p>
 
             {meal.issued ? (
               <>
@@ -148,18 +173,15 @@ export default function Today() {
               </>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-3">
-                  <button aria-label="10 fewer people" className={`${big} bg-white text-brand-dark`}
-                    onClick={() => setEaters(Math.max(0, eaters - 10))}>−10</button>
-                  <label className="text-center text-sm font-bold">
-                    <input type="number" min="0" inputMode="numeric" value={typed}
-                      onChange={(e) => setEaters(e.target.value === "" ? "" : Math.max(0, Math.floor(Number(e.target.value))))}
-                      className="w-32 bg-transparent text-center text-5xl font-extrabold border-b-2 border-white/60 focus:outline-none focus:border-white" />
-                    <span className="block">eating</span>
-                  </label>
-                  <button aria-label="10 more people" className={`${big} bg-white text-brand-dark`}
-                    onClick={() => setEaters(eaters + 10)}>+10</button>
-                </div>
+                {hasStudents && (
+                  <Counter label="students" step={10} value={typed}
+                    onChange={(v) => setCounts({ ...counts, [meal.mealId]: v })} />
+                )}
+                {meal.staffEaters > 0 && (
+                  <Counter label="staff" step={1} value={typedStaff}
+                    onChange={(v) => setStaffCounts({ ...staffCounts, [meal.mealId]: v })} />
+                )}
+                <p className="text-center text-lg font-extrabold">{eaters} eating</p>
 
                 {lines.length > 0 && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -176,7 +198,7 @@ export default function Today() {
                   </div>
                 )}
 
-                {lines.length > 0 ? (
+                {ready ? (
                   <button className={`${big} w-full bg-white text-brand-dark text-lg`} disabled={!!busy} onClick={issue}>
                     {busy === "issue" ? "Saving…" : `Issue ${meal.name.toLowerCase()}`}
                   </button>
