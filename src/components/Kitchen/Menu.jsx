@@ -1,4 +1,4 @@
-// components/Kitchen/Menu.jsx — pick a day, tap a meal, tap a dish
+// components/Kitchen/Menu.jsx — pick a day, tap a meal, choose student and staff food
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../api/axios";
@@ -6,8 +6,39 @@ import { Modal, Field, inp, primary, btn, oops } from "../library/kit";
 import { useData, today, monday, addDays, dow, DAYS, num, newLine, readyLines, LineEditor } from "./parts";
 
 const big = "min-h-[48px] rounded-xl px-4 font-bold";
+const STAFF_CHOICES = [["same", "Same food"], ["own", "Own dish"], ["none", "No staff meal"]];
+const students = (m) => (m.group === "none" ? 0 : m.eaters);
+const isPlanned = (m) =>
+  Boolean(m.dish || (m.group === "none" && m.staffMode !== "same")) &&
+  (m.staffMode !== "own" || Boolean(m.staffDish));
+
+function DishPicker({ dishes, value, onChange, onNewDish, allowNone }) {
+  const tone = (on) => (on ? "bg-brand-orange text-white" : "bg-brand-orange-light text-brand-dark");
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {dishes.map((d) => (
+        <button type="button" key={d._id} aria-pressed={value === d._id} onClick={() => onChange(d._id)}
+          className={`${big} py-2 text-sm ${tone(value === d._id)}`}>
+          {d.name}
+        </button>
+      ))}
+      {allowNone && (
+        <button type="button" aria-pressed={!value} onClick={() => onChange(null)}
+          className={`${big} text-sm ${value ? "border border-slate-300" : "bg-brand-dark text-white"}`}>
+          No dish
+        </button>
+      )}
+      <button type="button" className={`${big} text-sm border-2 border-dashed border-slate-300`} onClick={onNewDish}>
+        <i className="fa-solid fa-plus mr-2" />New dish
+      </button>
+    </div>
+  );
+}
 
 function SlotModal({ date, meal, rule, dishes, onNewDish, onClose, onSaved }) {
+  const [dishId, setDishId] = useState(meal.dish?._id || null);
+  const [staffMode, setStaffMode] = useState(meal.staffMode);
+  const [staffDishId, setStaffDishId] = useState(meal.staffDish?._id || null);
   const [repeat, setRepeat] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -16,14 +47,38 @@ function SlotModal({ date, meal, rule, dishes, onNewDish, onClose, onSaved }) {
     try { await request(); onSaved(); onClose(); }
     catch (err) { oops(err); setBusy(false); }
   };
-  const save = (dishId) => run(() => API.put("/kitchen/menu", {
-    mealId: meal.mealId, date, dishId, repeat: Boolean(dishId) && repeat,
-  }));
+  const save = () => {
+    if (staffMode === "own" && !staffDishId) return toast.error("Choose the staff dish");
+    run(() => API.put("/kitchen/menu", { mealId: meal.mealId, date, dishId, staffMode, staffDishId, repeat }));
+  };
 
   return (
     <Modal title={`${meal.name} · ${DAYS[dow(date)]} ${date.slice(8)}/${date.slice(5, 7)}`} onClose={onClose}>
-      <div className="space-y-3">
-        <button role="switch" aria-checked={repeat} onClick={() => setRepeat(!repeat)}
+      <div className="space-y-4">
+        <section className="space-y-2">
+          <h4 className="text-sm font-bold">
+            {meal.group === "none" ? "Dish (no students at this meal)" : `Students (${meal.eaters})`}
+          </h4>
+          <DishPicker dishes={dishes} value={dishId} onChange={setDishId} onNewDish={onNewDish} allowNone />
+        </section>
+
+        <section className="space-y-2 border-t border-slate-200 pt-4">
+          <h4 className="text-sm font-bold">Staff ({meal.staffCount})</h4>
+          <div className="grid grid-cols-3 gap-2">
+            {STAFF_CHOICES.map(([key, label]) => (
+              <button type="button" key={key} aria-pressed={staffMode === key} onClick={() => setStaffMode(key)}
+                className={`min-h-[48px] rounded-xl px-2 text-sm font-bold ${
+                  staffMode === key ? "bg-brand-dark text-white" : "border border-slate-300"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {staffMode === "own" && (
+            <DishPicker dishes={dishes} value={staffDishId} onChange={setStaffDishId} onNewDish={onNewDish} />
+          )}
+        </section>
+
+        <button type="button" role="switch" aria-checked={repeat} onClick={() => setRepeat(!repeat)}
           className="w-full min-h-[52px] flex items-center justify-between rounded-xl border border-slate-300 px-4 text-sm font-bold">
           Repeat every {DAYS[dow(date)]}
           <span className={`w-12 h-7 rounded-full p-1 ${repeat ? "bg-brand-orange" : "bg-slate-300"}`}>
@@ -31,22 +86,10 @@ function SlotModal({ date, meal, rule, dishes, onNewDish, onClose, onSaved }) {
           </span>
         </button>
 
-        <div className="grid grid-cols-2 gap-2">
-          {dishes.map((d) => (
-            <button key={d._id} disabled={busy} onClick={() => save(d._id)}
-              className={`${big} py-2 text-sm ${
-                meal.dish?._id === d._id ? "bg-brand-orange text-white" : "bg-brand-orange-light text-brand-dark"}`}>
-              {d.name}
-            </button>
-          ))}
-          <button className={`${big} text-sm border-2 border-dashed border-slate-300`} onClick={onNewDish}>
-            <i className="fa-solid fa-plus mr-2" />New dish
-          </button>
-        </div>
-
-        <button className={`${big} w-full border border-slate-300 text-sm`} disabled={busy} onClick={() => save(null)}>
-          No dish on this date
+        <button className={`${big} w-full bg-brand-orange text-white disabled:opacity-60`} disabled={busy} onClick={save}>
+          {busy ? "Saving…" : "Save"}
         </button>
+
         {rule && (
           <div className="grid grid-cols-2 gap-2">
             <button className={`${big} border border-slate-300 text-sm`} disabled={busy}
@@ -92,7 +135,7 @@ function DishModal({ dish, items, onClose, onSaved }) {
     <Modal title={dish._id ? "Edit dish" : "New dish"} onClose={onClose}>
       <div className="space-y-3">
         <Field label="Dish name"><input className={inp} value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <p className="text-xs font-semibold text-slate-600">Amount per 100 students</p>
+        <p className="text-xs font-semibold text-slate-600">Amount per 100 people</p>
         <LineEditor items={items} lines={lines} setLines={setLines} />
         <button className={`${primary} w-full !py-3 !text-base`} disabled={busy} onClick={submit}>Save dish</button>
         {dish._id && (
@@ -117,7 +160,8 @@ export default function Menu() {
 
   const reload = () => { reloadMenu(); reloadDishes(); };
   const day = menu.days.find((d) => d.date === picked) || menu.days[0];
-  const meals = day.meals.filter((m) => m.group !== "none");
+  const served = (m) => m.group !== "none" || m.staffCount > 0;
+  const meals = day.meals.filter(served);
   const slotMeal = meals.find((m) => m.mealId === slot);
   const ruleFor = (mealId) => menu.rules.find((r) => r.meal === mealId && r.weekday === dow(day.date));
   const allPaused = menu.rules.length > 0 && menu.rules.every((r) => r.paused);
@@ -125,6 +169,10 @@ export default function Menu() {
     API.patch("/kitchen/menu/repeats", { paused: !allPaused }).then(reloadMenu).catch(oops);
   const move = (n) => { setFrom(addDays(from, n)); setPicked(addDays(picked, n)); };
   const thisWeek = () => { setFrom(monday()); setPicked(today()); };
+  const staffText = (m) => !m.staffCount ? null
+    : m.staffMode === "none" ? "No staff meal"
+    : m.staffMode === "own" ? `Staff: ${m.staffDish?.name || "choose dish"}`
+    : "Staff: same food";
 
   return (
     <div className="space-y-4 max-w-3xl">
@@ -143,8 +191,8 @@ export default function Menu() {
       <div className="grid grid-cols-7 gap-1">
         {menu.days.map((d) => {
           const on = d.date === day.date;
-          const planned = d.meals.filter((m) => m.group !== "none");
-          const full = planned.length > 0 && planned.every((m) => m.dish);
+          const planned = d.meals.filter(served);
+          const full = planned.length > 0 && planned.every(isPlanned);
           return (
             <button key={d.date} onClick={() => setPicked(d.date)} aria-pressed={on}
               aria-label={`${DAYS[dow(d.date)]} ${d.date.slice(8)}, ${full ? "all meals planned" : "meals missing"}`}
@@ -162,19 +210,25 @@ export default function Menu() {
       <div className="space-y-2">
         {meals.map((m) => {
           const rule = ruleFor(m.mealId);
-          const repeats = rule && !rule.paused && day.date >= rule.from && rule.dish === m.dish?._id;
+          const repeats = rule && !rule.paused && day.date >= rule.from
+            && (rule.dish || null) === (m.dish?._id || null) && (rule.staffMode || "same") === m.staffMode;
           return (
             <button key={m.mealId} onClick={() => setSlot(m.mealId)}
               className={`w-full min-h-[76px] flex items-center justify-between gap-3 rounded-2xl p-4 text-left ${
-                m.dish ? "bg-white border border-slate-200" : "border-2 border-dashed border-brand-orange bg-brand-orange-light"}`}>
+                isPlanned(m) ? "bg-white border border-slate-200" : "border-2 border-dashed border-brand-orange bg-brand-orange-light"}`}>
               <span>
                 <span className="block text-sm font-bold text-slate-500">{m.name} · {m.time}</span>
-                <span className="block text-xl font-extrabold">{m.dish?.name || "Add dish"}</span>
+                <span className="block text-xl font-extrabold">
+                  {m.dish?.name || (m.group === "none" && m.staffMode !== "same" ? "Staff only" : "Add dish")}
+                </span>
+                {staffText(m) && <span className="block text-sm font-semibold text-slate-600">{staffText(m)}</span>}
                 {repeats && <span className="text-xs font-bold text-[#D9430F]">
                   <i className="fa-solid fa-repeat mr-1" />Every {DAYS[dow(day.date)]}
                 </span>}
               </span>
-              <span className="text-right text-sm font-bold">{m.eaters}<span className="block font-medium text-slate-500">eating</span></span>
+              <span className="text-right text-sm font-bold">
+                {students(m) + m.staffEaters}<span className="block font-medium text-slate-500">eating</span>
+              </span>
             </button>
           );
         })}
