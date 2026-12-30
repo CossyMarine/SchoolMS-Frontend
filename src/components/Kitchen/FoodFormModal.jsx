@@ -60,6 +60,7 @@ export default function FoodFormModal({ item, onClose, onSaved }) {
     ...newPack(p.name, p.size, !isPreset(p.name)),
     price: p.price || "", imageUrl: p.imageUrl || "", imagePublicId: p.imagePublicId || "",
   })));
+  const [openingStock, setOpeningStock] = useState(""); // new foods only
   const [open, setOpen] = useState(null); // pack showing price and photo
   const [otherUnit, setOtherUnit] = useState(() => !UNITS.includes(item.unit || "kg"));
   const [busy, setBusy] = useState(false);
@@ -118,7 +119,12 @@ export default function FoodFormModal({ item, onClose, onSaved }) {
       if (names.has(name.toLowerCase())) return toast.error(`${name} is added twice`);
       names.add(name.toLowerCase());
     }
-    send({ ...form, packs: packs.map(({ key, custom, ...p }) => p) });
+    if (Number(openingStock) < 0) return toast.error("Stock can't be negative");
+    send({
+      ...form,
+      packs: packs.map(({ key, custom, ...p }) => p),
+      ...(!item._id && { openingStock: Number(openingStock) || 0 }),
+    });
   };
 
   const noPhoto = { imageUrl: "", imagePublicId: "" };
@@ -152,6 +158,14 @@ export default function FoodFormModal({ item, onClose, onSaved }) {
               onChange={(e) => set("unit", e.target.value)} />
           )}
         </section>
+
+        {!item._id && (
+          <section className="space-y-2">
+            <h4 className="text-sm font-bold">Already in store (optional)</h4>
+            <p className="text-xs text-slate-500">Only food on the shelf now. New deliveries go under Receive delivery.</p>
+            <Stepper label="amount already in store" suffix={unit} value={openingStock} onChange={setOpeningStock} />
+          </section>
+        )}
 
         <section className="space-y-2">
           <h4 className="text-sm font-bold">Warn me when stock reaches</h4>
