@@ -6,7 +6,7 @@ import DashboardShell from "../components/DashboardShell";
 import OverviewTab from "../components/admin/overview/OverviewTab";
 import StudentsPage from "../components/admin/StudentsPage";
 import FeesTab from "../components/admin/FeesTab";
-import StaffTab from "../components/admin/StaffTab";
+import StaffSection from "../components/admin/StaffSection";
 import ClassesTab from "../components/admin/ClassesTab";
 import SubjectsTab from "../components/admin/SubjectsTab";
 import MessagesTab from "../components/admin/MessagesTab";
@@ -91,7 +91,7 @@ export default function AdminDashboard() {
         <StudentsPage focusStudentId={studentFocus} onFocusHandled={() => setStudentFocus(null)} onOpenFees={openFees} />
       )}
       {tab === "fees" && <FeesTab focusStudentId={feeFocus} onFocusHandled={() => setFeeFocus(null)} />}
-      {tab === "staff" && <StaffTab />}
+      {tab === "staff" && <StaffSection />}
       {tab === "classes" && <ClassesTab />}
       {tab === "subjects" && <SubjectsTab />}
       {tab === "timetable" && <TimetableEditor />}
