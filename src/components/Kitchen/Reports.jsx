@@ -3,14 +3,16 @@ import API from "../../api/axios";
 import { inp, btn, kes } from "../library/kit";
 import { card, FormModal } from "../sports/kit";
 import { useData, today, addDays } from "./parts";
+import { originOf } from "./origins";
 
 const TYPES = { receive: "Received", issue: "Issued", waste: "Lost", count: "Counted", reversal: "Reversal" };
+const fromOf = (m) => (m.type === "receive" ? originOf(m.origin).label : "");
 
 const downloadCsv = (moves, from, to) => {
   const cell = (x) => `"${String(x ?? "").replace(/^([=+@]|-(?!\d))/, "'$1").replace(/"/g, '""')}"`;
-  const head = ["Date", "Type", "Food", "Quantity", "Unit", "Cost", "Supplier", "Meal", "Eaters", "By", "Note", "Reversed"];
+  const head = ["Date", "Type", "Food", "Quantity", "Unit", "Cost", "From", "Supplier or donor", "Meal", "Eaters", "By", "Note", "Reversed"];
   const rows = moves.map((m) => [m.date, TYPES[m.type], m.item?.name, m.qty, m.item?.unit, m.cost,
-    m.supplier, m.service?.meal, m.service?.eaters, m.byName, m.note, m.reversedAt ? "Yes" : ""]);
+    fromOf(m), m.supplier, m.service?.meal, m.service?.eaters, m.byName, m.note, m.reversedAt ? "Yes" : ""]);
   const url = URL.createObjectURL(new Blob([[head, ...rows].map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
@@ -49,9 +51,16 @@ export default function Reports() {
           <thead><tr>{["Food", "Received", "Used", "Lost"].map((h) => <th key={h} className="py-1">{h}</th>)}</tr></thead>
           <tbody>
             {report.foods.map((f) => (
-              <tr key={f.name} className="border-t border-slate-100">
+              <tr key={f.name} className="border-t border-slate-100 align-top">
                 <td className="py-1">{f.name}</td>
-                {[f.receive, f.issue, f.waste].map((n, i) => <td key={i}>{n} {f.unit}</td>)}
+                <td>
+                  {f.receive} {f.unit}
+                  {Object.entries(f.free || {}).map(([origin, qty]) => (
+                    <span key={origin} className="block text-slate-400">{originOf(origin).label}: {qty}</span>
+                  ))}
+                </td>
+                <td>{f.issue} {f.unit}</td>
+                <td>{f.waste} {f.unit}</td>
               </tr>
             ))}
           </tbody>
@@ -66,7 +75,7 @@ export default function Reports() {
             <span>
               {m.date} · {TYPES[m.type]} {m.item?.name} <b>{m.qty > 0 ? "+" : ""}{m.qty} {m.item?.unit}</b>
               <span className="block text-slate-400">
-                {[m.supplier, m.service?.meal, m.service?.eaters && `${m.service.eaters} eating`, m.note, m.byName].filter(Boolean).join(", ")}
+                {[fromOf(m), m.supplier, m.service?.meal, m.service?.eaters && `${m.service.eaters} eating`, m.note, m.byName].filter(Boolean).join(", ")}
               </span>
             </span>
             {!m.reversedAt && m.type !== "reversal" && (
