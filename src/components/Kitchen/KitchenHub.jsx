@@ -6,6 +6,7 @@ import Store from "./Store";
 import Menu from "./Menu";
 import Supplies from "./Supplies";
 import MealSettings from "./MealSettings";
+import StaffMeals from "./StaffMeals";
 import Reports from "./Reports";
 
 // a tab that holds a few related screens behind big switch buttons
@@ -30,7 +31,7 @@ function Sections({ items }) {
 
 const StoreTab = () => <Sections items={[["Stock", Store], ["Receive delivery", Receive]]} />;
 const PlanTab = () => (
-  <Sections items={[["Menu", Menu], ["Supplies", Supplies], ["Meals", MealSettings]]} />
+  <Sections items={[["Menu", Menu], ["Supplies", Supplies], ["Meals", MealSettings], ["Staff meals", StaffMeals]]} />
 );
 
 const tab = (key, label, short, icon, View) => ({ key, label, short, icon, View });
