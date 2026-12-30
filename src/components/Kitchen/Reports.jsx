@@ -1,3 +1,4 @@
+// components/Kitchen/Reports.jsx
 import { useState } from "react";
 import API from "../../api/axios";
 import { inp, btn, kes } from "../library/kit";
@@ -10,9 +11,9 @@ const fromOf = (m) => (m.type === "receive" ? originOf(m.origin).label : "");
 
 const downloadCsv = (moves, from, to) => {
   const cell = (x) => `"${String(x ?? "").replace(/^([=+@]|-(?!\d))/, "'$1").replace(/"/g, '""')}"`;
-  const head = ["Date", "Type", "Food", "Quantity", "Unit", "Cost", "From", "Supplier or donor", "Meal", "Eaters", "By", "Note", "Reversed"];
+  const head = ["Date", "Type", "Food", "Quantity", "Unit", "Cost", "From", "Supplier or donor", "Meal", "Eaters", "Staff", "By", "Note", "Reversed"];
   const rows = moves.map((m) => [m.date, TYPES[m.type], m.item?.name, m.qty, m.item?.unit, m.cost,
-    fromOf(m), m.supplier, m.service?.meal, m.service?.eaters, m.byName, m.note, m.reversedAt ? "Yes" : ""]);
+    fromOf(m), m.supplier, m.service?.meal, m.service?.eaters, m.service?.staff, m.byName, m.note, m.reversedAt ? "Yes" : ""]);
   const url = URL.createObjectURL(new Blob([[head, ...rows].map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
   const a = document.createElement("a");
   a.href = url;
@@ -29,7 +30,8 @@ export default function Reports() {
   const [reversing, setReversing] = useState(null);
   if (!report || !data) return <p className="text-sm text-slate-400">Loading…</p>;
 
-  const stats = [["Meals served", report.served], ["Cost per meal", kes(report.costPerMeal)],
+  const stats = [["Meals served", report.served], ["Students and visitors", report.served - report.staffServed],
+    ["Staff meals", report.staffServed], ["Cost per meal", kes(report.costPerMeal)],
     ["Food used", kes(report.foodCost)], ["Spent on deliveries", kes(report.spent)]];
 
   return (
@@ -40,7 +42,7 @@ export default function Reports() {
         <button className={btn} onClick={() => downloadCsv(data.moves, from, to)}>Export CSV</button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {stats.map(([label, value]) => (
           <div key={label} className={card}><p className="text-slate-500">{label}</p><b className="text-xl">{value}</b></div>
         ))}
@@ -75,7 +77,9 @@ export default function Reports() {
             <span>
               {m.date} · {TYPES[m.type]} {m.item?.name} <b>{m.qty > 0 ? "+" : ""}{m.qty} {m.item?.unit}</b>
               <span className="block text-slate-400">
-                {[fromOf(m), m.supplier, m.service?.meal, m.service?.eaters && `${m.service.eaters} eating`, m.note, m.byName].filter(Boolean).join(", ")}
+                {[fromOf(m), m.supplier, m.service?.meal,
+                  m.service?.eaters && `${m.service.eaters} eating${m.service.staff ? ` (${m.service.staff} staff)` : ""}`,
+                  m.note, m.byName].filter(Boolean).join(", ")}
               </span>
             </span>
             {!m.reversedAt && m.type !== "reversal" && (
