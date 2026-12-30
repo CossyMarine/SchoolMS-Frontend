@@ -4,11 +4,12 @@ import API from "../../api/axios";
 import { Modal, Field, inp, primary, btn, oops } from "../library/kit";
 import { card, Badge } from "../sports/kit";
 import { useData, DAYS } from "./parts";
+import { ORIGINS, originOf } from "./origins";
 
 function SupplyModal({ supply, items, onClose, onSaved }) {
   const [v, setV] = useState({
-    item: supply.item?._id || "", source: supply.source || "", qty: supply.qty || "",
-    time: supply.time || "06:00", days: supply.days || [1, 2, 3, 4, 5], paused: !!supply.paused,
+    item: supply.item?._id || "", origin: supply.origin || "bought", source: supply.source || "",
+    qty: supply.qty || "", time: supply.time || "06:00", days: supply.days || [1, 2, 3, 4, 5], paused: !!supply.paused,
   });
   const set = (k, value) => setV((old) => ({ ...old, [k]: value }));
   const run = async (request) => {
@@ -30,8 +31,15 @@ function SupplyModal({ supply, items, onClose, onSaved }) {
             {items.map((i) => <option key={i._id} value={i._id}>{i.name} ({i.unit})</option>)}
           </select>
         </Field>
-        <Field label="Source (school cows, farm, supplier)">
-          <input className={inp} required value={v.source} onChange={(e) => set("source", e.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          {ORIGINS.map((o) => (
+            <button type="button" key={o.value} aria-pressed={v.origin === o.value}
+              className={`${btn} ${v.origin === o.value ? "!border-orange-500 bg-orange-50" : ""}`}
+              onClick={() => set("origin", o.value)}>{o.label}</button>
+          ))}
+        </div>
+        <Field label={originOf(v.origin).from}>
+          <input className={inp} required maxLength={80} value={v.source} onChange={(e) => set("source", e.target.value)} />
         </Field>
         <div className="flex flex-wrap gap-2">
           {DAYS.map((d, i) => (
@@ -78,7 +86,9 @@ export default function Supplies() {
         <button key={s._id} className={`${card} w-full text-left flex justify-between gap-3`} onClick={() => setEditing(s)}>
           <span>
             <b className="text-sm">{s.item?.name}</b> from {s.source}
-            <span className="block text-slate-400">{s.qty} {s.item?.unit} at {s.time} · {s.days.map((d) => DAYS[d]).join(", ")}</span>
+            <span className="block text-slate-400">
+              {originOf(s.origin).label}, {s.qty} {s.item?.unit} at {s.time}, {s.days.map((d) => DAYS[d]).join(", ")}
+            </span>
           </span>
           {s.paused && <Badge tone="amber">Paused</Badge>}
         </button>
