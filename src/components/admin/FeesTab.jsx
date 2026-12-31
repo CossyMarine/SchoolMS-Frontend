@@ -12,19 +12,20 @@ import LedgerView from "./fees/LedgerView";
 import AuditView from "./fees/AuditView";
 import FeeReport from "./fees/FeeReport";
 import { BillingModal } from "./fees/FeeSetupModals";
+import { StatementModal } from "./fees/StatementModal";
 import {
-  StatementModal, ReverseModal, SponsorFormModal,
+  ReverseModal, SponsorFormModal,
   SponsorStudentsModal, SponsorPayModal, RemindModal, ImportResultModal,
 } from "./fees/FeesModals";
 import { AssignSponsorModal } from "./fees/SponsorModal";
 import PayModal from "./fees/PayModal";
 
 const TABS = [
-  ["students", "Students & Arrears"],
+  ["students", "Students"],
   ["setup", "Fee Setup"],
   ["sponsors", "Sponsorship"],
   ["ledger", "Transactions"],
-  ["audit", "Adjustments & Audit"],
+  ["audit", "Audit"],
 ];
 
 export default function FeesTab({ focusStudentId, onFocusHandled }) {
@@ -36,7 +37,7 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
   const [sponsors, setSponsors] = useState([]);
   const [classes, setClasses] = useState([]);
   const [school, setSchool] = useState(null);
-  const [pending, setPending] = useState(null); // fees waiting to be billed for the current term
+  const [pending, setPending] = useState(null); // fees not yet billed, this term to year end
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
   const [modal, setModal] = useState(null);
@@ -67,8 +68,6 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
 
   const students = roster.students;
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
-  const outstanding = students.reduce((a, s) => a + s.balance, 0);
-  const arrears = students.reduce((a, s) => a + (s.arrears || 0), 0);
 
   useEffect(() => {
     if (!focusStudentId || loading) return;
@@ -83,37 +82,35 @@ export default function FeesTab({ focusStudentId, onFocusHandled }) {
   const sponsor = modal?.sponsorId ? sponsors.find((z) => z.id === modal.sponsorId) : null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold">Fees &amp; Arrears</h2>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="mr-auto">
+          <h2 className="text-2xl font-bold">Fees</h2>
           <p className="text-xs text-slate-500">
-            {students.length} students · {kes(outstanding)} owed{arrears ? ` (${kes(arrears)} is arrears from earlier terms)` : ""}
-            {roster.academicYear ? ` · ${roster.academicYear}` : ""}
+            {students.length} students{roster.academicYear ? ` · ${roster.academicYear}` : ""}
           </p>
         </div>
-        <div className="ml-auto">
-          <FeeReport classes={classes} />
-        </div>
-        <button onClick={() => open({ type: "pay" })} className={`${btnO} print:hidden`}><i className="fa-solid fa-plus mr-1" />Record payment</button>
+        <FeeReport classes={classes} />
+        <button onClick={() => open({ type: "pay" })} className={`${btnO} print:hidden`}>
+          <i className="fa-solid fa-plus mr-1" />Record payment
+        </button>
       </div>
 
-      <div className="flex flex-wrap gap-1 border-b border-slate-200 print:hidden">
+      <div className="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 print:hidden">
         {TABS.map(([key, label]) => (
           <button key={key} onClick={() => setView(key)}
-            className={`px-4 py-2 text-xs font-semibold border-b-2 -mb-px ${view === key ? "border-orange-500 text-orange-600" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            className={`px-3 py-2 text-xs font-semibold border-b-2 ${view === key ? "border-orange-500 text-orange-600" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
             {label}
           </button>
         ))}
       </div>
 
       {isAdmin && pending && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs print:hidden">
+        <div className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs print:hidden">
           <span className="text-amber-800">
-            <i className="fa-solid fa-circle-info mr-1.5" />
-            <b>{pending.newLines}</b> fee lines ({kes(pending.amount)}) for <b>{pending.period.term} {pending.period.year}</b> haven't been billed yet — e.g. new students, a new fee or a new term.
+            {kes(pending.amount)} not yet billed, from {pending.period.term} {pending.period.year} to year end
           </span>
-          <button onClick={() => open({ type: "billing" })} className={btn}>Review &amp; bill</button>
+          <button onClick={() => open({ type: "billing" })} className={`${btn} shrink-0`}>Review &amp; bill</button>
         </div>
       )}
 
