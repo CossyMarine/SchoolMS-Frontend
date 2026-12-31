@@ -48,7 +48,7 @@ export default function Analytics() {
               </b>
             </div>
             <div className="h-2 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-orange-500" style={{ width: `${t.mean}%` }} /></div>
-            <p className="text-xs text-slate-500">Pass rate {t.passRate}% · {t.resultsCount} results</p>
+            <p className="text-xs text-slate-500">Pass rate {t.passRate == null ? "—" : `${t.passRate}%`} · {t.resultsCount} results</p>
             <div className="flex flex-wrap gap-1">
               {Object.entries(t.grades).sort().map(([grade, count]) => (
                 <span key={grade} className="bg-slate-100 rounded-lg px-2 py-1 text-xs"><b>{grade}</b> {count}</span>
