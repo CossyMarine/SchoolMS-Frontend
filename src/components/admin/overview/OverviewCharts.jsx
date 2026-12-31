@@ -55,8 +55,8 @@ export default function OverviewCharts({ data, summary }) {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
-        <ChartCard title="Grade distribution" sub="Approved results" empty={grades.every((g) => !g.value) && "No approved exam results yet"}>
-          <Donut data={grades} colors={["#16A34A", "#84CC16", "#F59E0B", "#F97316", "#EF4444"]} />
+        <ChartCard title="Subject grade distribution" sub="Approved results" empty={grades.every((g) => !g.value) && "No approved exam results yet"}>
+          <Donut data={grades} colors={["#16A34A", "#84CC16", "#F59E0B", "#F97316", "#EF4444", "#0EA5E9", "#6366F1", "#64748B"]} />
         </ChartCard>
         <ChartCard title="Fee payment status" sub="Students by payment level" empty={pay.every((x) => !x.value) && "No invoices generated yet"}>
           <Donut data={pay} colors={["#16A34A", "#F59E0B", "#EF4444"]} />
