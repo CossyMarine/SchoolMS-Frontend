@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
+import CalendarEntries from "../../attendance/CalendarEntries";
 
 const card = "bg-white rounded-xl border border-slate-200";
 const lbl = "block text-[10px] font-bold uppercase text-slate-500 mb-1";
@@ -75,6 +76,14 @@ export default function AcademicYearsSection({ school, onChanged }) {
                 {y.isCurrent && (
                   <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700">Current year</span>
                 )}
+                {y.isDraft && (
+                  <button
+                    onClick={() => run(() => API.patch(`/settings/years/${y._id}`, {}), "Year confirmed")}
+                    className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-100 text-amber-800"
+                  >
+                    Draft, confirm dates
+                  </button>
+                )}
               </div>
               <div className="flex items-center gap-3 text-xs font-semibold">
                 {!y.isCurrent && (
@@ -112,6 +121,8 @@ export default function AcademicYearsSection({ school, onChanged }) {
           </div>
         )
       )}
+
+      <CalendarEntries />
     </div>
   );
 }
