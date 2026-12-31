@@ -7,6 +7,7 @@ import { card, btn, btnO, inp, lbl, kes, errMsg, localISO, todayISO, dateOnly, w
 import { parseArrearsFile, arrearsTemplate } from "./feeExcel";
 
 const PER = 25;
+const MAX_STATEMENTS = 100;
 const BLANK = { q: "", classId: "", status: "", level: "", stream: "", sp: "", sort: "adm" };
 
 const STATUS = {
@@ -24,6 +25,23 @@ const SORTS = {
   due: ["Due now, highest first", (a, b) => b.dueNow - a.dueNow],
   arr: ["Arrears, highest first", (a, b) => b.arrears - a.arrears],
 };
+
+// school fee money only: the part of each payment that went to separate extras is left out
+function feePayments({ invoices, payments }) {
+  const extraLines = new Set(
+    invoices.flatMap((i) => i.lineItems.filter((li) => li.separate).map((li) => li._id))
+  );
+  return payments
+    .map((p) => ({
+      receiptNumber: p.receiptNumber,
+      date: p.paymentDate,
+      method: p.method,
+      reference: p.reference || "",
+      status: p.status,
+      amount: p.allocations.filter((a) => !extraLines.has(a.lineItemId)).reduce((t, a) => t + a.amount, 0),
+    }))
+    .filter((p) => p.amount > 0);
+}
 
 export default function StudentsView({ students, sponsors, classes, school, loading, open, onChanged }) {
   const [f, setF] = useState(BLANK);
@@ -76,15 +94,25 @@ export default function StudentsView({ students, sponsors, classes, school, load
 
   const bulkStatements = () => withBusy("Preparing…", "Failed to prepare statements", async () => {
     if (!rows.length) return toast.info("No students to print");
+    if (rows.length > MAX_STATEMENTS) {
+      return toast.info(`Filter to ${MAX_STATEMENTS} students or fewer first, for example one class`);
+    }
     const Y = new Date().getFullYear();
     const [from, to] = [`${Y}-01-01`, `${Y}-12-31`];
-    const all = await fetchSlim();
-    printHTML(rows.map((s) => {
-      const mine = all.filter((p) => p.student === s.id && dateOnly(p.date) >= from && dateOnly(p.date) <= to);
-      const paidInRange = mine.reduce((t, p) => t + (p.status === "reversed" ? 0 : p.amount), 0);
-      // count back from today's balance, so older payments are never subtracted twice
-      return statementHTML({ school, s, from, to, rows: withBalances(s.balance + paidInRange, mine) });
-    }).join(""));
+    const docs = [];
+    for (let i = 0; i < rows.length; i += 5) {
+      const batch = await Promise.all(rows.slice(i, i + 5).map(async (s) => {
+        const { data } = await API.get(`/fees/student/${s.id}`);
+        const all = feePayments(data);
+        const paidEver = all.reduce((t, p) => t + p.amount, 0);
+        // count back from today's balance, so older payments are never subtracted twice
+        const lines = withBalances(s.balance + paidEver, all)
+          .filter((p) => dateOnly(p.date) >= from && dateOnly(p.date) <= to);
+        return statementHTML({ school, s, from, to, rows: lines });
+      }));
+      docs.push(...batch);
+    }
+    printHTML(docs.join(""));
   });
 
   const bulkReceipts = () => withBusy("Preparing…", "Failed to prepare receipts", async () => {
@@ -96,7 +124,7 @@ export default function StudentsView({ students, sponsors, classes, school, load
       docs.push(receiptHTML({
         school,
         p: { ...last, sponsor: last.sponsorId ? s.sponsor?.name || "Sponsor" : null, recordedBy: "", student: { admissionNumber: s.admissionNumber, name: s.name, className: s.className } },
-        balanceLabel: "Current balance",
+        balanceLabel: "School fees balance today",
         balance: s.balance,
       }));
     });
@@ -249,7 +277,7 @@ export default function StudentsView({ students, sponsors, classes, school, load
                 </span>
                 <span className="text-right shrink-0">
                   <span className={`block font-bold ${s.dueNow > 0 ? "text-red-600" : s.billed ? "text-emerald-600" : "text-slate-400"}`}>
-                    {!s.billed ? "Not billed" : s.dueNow > 0 ? `${kes(s.dueNow)} due` : "Nothing due"}
+                    {s.dueNow > 0 ? `${kes(s.dueNow)} due` : s.billed ? "Nothing due" : "Not billed"}
                   </span>
                   {s.restOfYear > 0 && <span className="block text-slate-500">{kes(s.restOfYear)} later</span>}
                   {s.extrasDue > 0 && <span className="block text-amber-600">{kes(s.extrasDue)} extras</span>}
