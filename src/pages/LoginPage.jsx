@@ -1,6 +1,6 @@
 // src/pages/LoginPage.jsx
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import API from "../api/axios";
 import { routeForUser } from "../utils/routeForUser";
@@ -83,16 +83,14 @@ export default function LoginPage({ onAuthed }) {
             className="mb-5 h-20 w-20 object-contain"
             onError={(e) => (e.currentTarget.style.display = "none")}
           />
-          <h2 className="text-2xl font-extrabold text-[#14213D]">Sign in to your portal</h2>
+          <h2 className="text-2xl font-extrabold text-[#14213D]">Student portal</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Students and parents, use the student's full name and admission number.
+            Sign in with your full name and admission number.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-slate-700">
-                Name, email, phone or staff ID
-              </span>
+              <span className="mb-1.5 block text-sm font-semibold text-slate-700">Full name</span>
               <span className="relative block">
                 <i className={`fa-solid fa-user ${icon}`} />
                 <input
@@ -108,7 +106,7 @@ export default function LoginPage({ onAuthed }) {
 
             <div>
               <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-slate-700">
-                Password or admission number
+                Password or admission no.
               </label>
               <div className="relative">
                 <i className={`fa-solid fa-lock ${icon}`} />
@@ -131,12 +129,6 @@ export default function LoginPage({ onAuthed }) {
                   <i className={`fa-solid ${show ? "fa-eye-slash" : "fa-eye"}`} />
                 </button>
               </div>
-            </div>
-
-            <div className="text-right">
-              <Link to="/forgot-password" className="text-sm font-semibold text-orange-600 hover:underline">
-                Staff: forgot password?
-              </Link>
             </div>
 
             <button
