@@ -96,6 +96,7 @@ export default function ReportCard({ studentId, classId }) {
                   show("showPoints") && r.points != null && `${r.points} points`,
                   ...(r.scores || []).map((s) => `${s.componentName}: ${s.score}/${s.maxScore}`),
                   ...(show("showPapers") ? r.paperScores || [] : []).map((p) => `${p.name}: ${p.state === "entered" ? `${p.score}/${p.maxScore}` : p.state}`),
+                  show("showClassAverage") && report.subjectMeans?.[r.subject?._id] != null && `Class average ${report.subjectMeans[r.subject._id]}%`,
                   show("showPositions") && r.classPosition && `Subject position ${r.classPosition}`,
                   typeof change(r.subject?._id) === "number" && `Change ${change(r.subject._id)}`,
                   report.official?.subjects[r.subject?._id] && `${report.official.authority}: ${report.official.subjects[r.subject._id]}`,
