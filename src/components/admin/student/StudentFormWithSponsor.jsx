@@ -1,26 +1,18 @@
-// src/components/admin/student/StudentFormWithSponsor.jsx — admission form, extras, sponsor step
+// src/components/admin/student/StudentFormWithSponsor.jsx — admission form, success screen, extras
 import { useRef, useState } from "react";
-import API from "../../../api/axios";
 import StudentFormModal from "./StudentFormModal";
 import LearnerExtrasModal from "./LearnerExtrasModal";
-import { AssignSponsorModal } from "../fees/SponsorModal";
+import { Modal, btnO } from "../fees/shared";
 
 export default function StudentFormWithSponsor(props) {
-  const [step, setStep] = useState(null); // { student, sponsors }
+  const [done, setDone] = useState(null); // the student just admitted
   const [extras, setExtras] = useState(false);
   const admitted = useRef(false);
 
-  const saved = async (created) => {
+  const saved = (created) => {
     if (!created) return props.onSaved();
     admitted.current = true;
-    try {
-      const [a, b] = await Promise.all([API.get("/fees/sponsors"), API.get(`/fees/student/${created._id}`)]);
-      const billed = b.data.invoices.reduce((t, i) => t + i.totalExpected, 0);
-      setStep({ sponsors: a.data.sponsors, student: { id: created._id, name: `${created.firstName} ${created.lastName}`, billed, sponsor: null } });
-    } catch {
-      props.onSaved(); // no fees access: finish without the sponsor step
-      props.onClose();
-    }
+    setDone(created);
   };
 
   const finish = () => {
@@ -28,7 +20,30 @@ export default function StudentFormWithSponsor(props) {
     props.onClose();
   };
 
-  if (step) return <AssignSponsorModal student={step.student} sponsors={step.sponsors} onClose={finish} onSaved={() => {}} />;
+  if (done) {
+    const classId = done.class?._id || done.class;
+    const className = done.class?.name || props.classes?.find((c) => c._id === classId)?.name || "";
+    const grade = [className, done.stream].filter(Boolean).join(" ");
+
+    return (
+      <Modal title="Admission successful" onClose={finish}>
+        <div className="text-center space-y-3 py-2">
+          <div className="mx-auto w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl">
+            <i className="fa-solid fa-check" />
+          </div>
+          <div>
+            <p className="text-lg font-bold text-slate-900">{done.firstName} {done.lastName}</p>
+            <p className="text-sm text-slate-600">has been admitted{grade ? ` to ${grade}` : ""}.</p>
+          </div>
+          <div className="rounded-lg bg-slate-50 p-3">
+            <p className="text-slate-500">Admission number</p>
+            <p className="text-xl font-bold text-slate-900">{done.admissionNumber}</p>
+          </div>
+        </div>
+        <button onClick={finish} className={`${btnO} w-full`}>Done</button>
+      </Modal>
+    );
+  }
 
   return (
     <>
