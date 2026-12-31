@@ -179,6 +179,9 @@ function ActionModal({ title, fields, onSubmit, onClose }) {
   );
 }
 
+// competency results have a level but no percentage
+const scoreOf = (mean, grade) => [mean !== null && `${mean}%`, grade].filter(Boolean).join(" ") || "—";
+
 export default function StudentProfileModal({ studentId, onClose, onEdit, onOpenFees, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -352,8 +355,7 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
     const { fees, attendance: att, academics: acad, official, foreign, documents } = data;
     const due = fees.totalDue ?? fees.balance;
     const latest = acad.exams[0];
-    const position = latest && h.exams.find((x) => x.id === latest.id);
-    const lastPayment = h.payments.find((p) => p.status !== "reversed");
+      const lastPayment = h.payments.find((p) => p.status !== "reversed");
     const overdue = h.books.filter((b) => b.status === "issued" && new Date(b.dueDate) < new Date()).length;
     const suspensions = h.records.filter((r) => r.type === "suspension");
     const transfers = h.records.filter((r) => r.type === "transfer_out");
@@ -395,8 +397,8 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
             onClick={openFeesTab}
           />
           <Stat label="Attendance" value={att.pct === null ? "—" : `${att.pct}%`} note={`Last ${att.windowDays} days`} />
-          <Stat label="Mean score" value={acad.mean === null ? "—" : `${acad.mean}% ${acad.grade || ""}`} onClick={() => jump("exams")} />
-          <Stat label="Class position" value={position ? `${position.position} of ${position.outOf}` : "—"} note={latest?.name} onClick={() => jump("exams")} />
+          <Stat label={acad.mean === null ? "Overall result" : "Mean score"} value={scoreOf(acad.mean, acad.grade)} onClick={() => jump("exams")} />
+          <Stat label="Class position" value={latest?.position ? `${latest.position} of ${latest.outOf}` : "—"} note={latest?.name} onClick={() => jump("exams")} />
         </div>
 
         {alerts.length > 0 && (
@@ -503,17 +505,18 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
               <Section id="exams" title="Exams" icon="fa-chart-line">
                 {!acad.exams.length && <Empty>No approved exams yet</Empty>}
                 {acad.exams.map((e) => {
-                  const p = h.exams.find((x) => x.id === e.id);
                   return (
                     <div key={e.id} className="py-3">
                       <div className="flex justify-between gap-3">
                         <span>{e.name} {e.term} {e.academicYear}</span>
-                        <b>{e.mean}% {e.grade}</b>
+                        <b>{scoreOf(e.mean, e.grade)}</b>
                       </div>
-                      <div className="h-2 mt-2 rounded-full bg-slate-100">
-                        <div className="h-2 rounded-full bg-orange-600" style={{ width: `${Math.min(100, e.mean)}%` }} />
-                      </div>
-                      {p && <p className="text-slate-500 mt-1">Position {p.position} of {p.outOf}</p>}
+                      {e.mean !== null && (
+                        <div className="h-2 mt-2 rounded-full bg-slate-100">
+                          <div className="h-2 rounded-full bg-orange-600" style={{ width: `${Math.min(100, e.mean)}%` }} />
+                        </div>
+                      )}
+                      {e.position && <p className="text-slate-500 mt-1">Position {e.position} of {e.outOf}</p>}
                     </div>
                   );
                 })}
