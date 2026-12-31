@@ -9,7 +9,6 @@ export const compact = (n) => {
   if (n >= 1e3) return `${(n / 1e3).toFixed(0)}K`;
   return String(n);
 };
-export const gradeOf = (m) => (m >= 80 ? "A" : m >= 70 ? "B" : m >= 60 ? "C" : m >= 50 ? "D" : "E");
 export const ago = (iso) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (m < 1) return "just now";
