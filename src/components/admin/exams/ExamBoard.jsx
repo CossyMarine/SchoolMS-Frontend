@@ -41,8 +41,11 @@ function summarise(progress) {
 // mean and pass rate across exams, weighted by the number of results
 function averages(exams) {
   const marked = exams.filter((e) => e.stats?.resultsCount > 0);
-  const n = marked.reduce((a, e) => a + e.stats.resultsCount, 0);
-  const of = (key) => (n ? marked.reduce((a, e) => a + e.stats[key] * e.stats.resultsCount, 0) / n : null);
+  const of = (key) => {
+    const has = marked.filter((e) => e.stats[key] != null);
+    const total = has.reduce((a, e) => a + e.stats.resultsCount, 0);
+    return total ? has.reduce((a, e) => a + e.stats[key] * e.stats.resultsCount, 0) / total : null;
+  };
   return { mean: of("mean"), pass: of("passRate") };
 }
 
@@ -356,7 +359,7 @@ export default function ExamBoard({ onCreate }) {
               <p className="text-3xl font-extrabold">{mean === null ? "—" : `${mean.toFixed(1)}%`}</p>
             </div>
             <div className="rounded-2xl bg-brand-dark p-4 text-white">
-              <p className="text-xs font-bold">Pass rate (50% and above)</p>
+              <p className="text-xs font-bold">Pass rate</p>
               <p className="text-3xl font-extrabold">{pass === null ? "—" : `${Math.round(pass)}%`}</p>
             </div>
           </div>
