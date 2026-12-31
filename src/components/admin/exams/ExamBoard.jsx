@@ -186,6 +186,12 @@ function ExamPage({ exam, startTab, onBack, reload, classes, school }) {
             <Chip on disabled={busy} onClick={() => act("Publish this exam?", () => API.post(`/exams/${exam._id}/publish`))}>Publish</Chip>
           )}
           {exam.status === "open" && <Chip on disabled={busy} onClick={approve}>Approve</Chip>}
+          {exam.status === "approved" && (
+            <Chip disabled={busy} onClick={() => {
+              const reason = window.prompt("Why are you reopening this exam?");
+              if (reason?.trim()) act(`Reopen "${exam.name}"?`, () => API.post(`/exams/${exam._id}/reopen`, { reason }), async () => { await reload(); onBack(); });
+            }}>Reopen</Chip>
+          )}
           {exam.status !== "approved" && (
             <Chip disabled={busy} onClick={() => act(`Delete "${exam.name}"?`, () => API.delete(`/exams/${exam._id}`), async () => { await reload(); onBack(); })}>Delete</Chip>
           )}
