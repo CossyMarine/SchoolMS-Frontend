@@ -5,6 +5,7 @@ import NewExam from "./NewExam";
 import MarksEntry from "./MarksEntry";
 import Broadsheet from "./Broadsheet";
 import ExamSetup from "./ExamSetup";
+import ExamPapers from "./ExamPapers";
 import ResultRules from "./ResultRules";
 import Rubrics from "./Rubrics";
 import Submissions from "./Submissions";
@@ -21,9 +22,7 @@ const TABS = [
   { key: "results", label: "Results", icon: "fa-chart-column", views: [
     ["Paper analysis", PaperAnalysis], ["Analytics", Analytics], ["Report settings", ReportSettings],
   ] },
-  { key: "setup", label: "Setup", icon: "fa-sliders", views: [
-    ["Marking rules", ExamSetup], ["Result rules", ResultRules], ["Rubrics", Rubrics],
-  ] },
+  { key: "setup", label: "Setup", icon: "fa-sliders", views: [["Marking rules", ExamSetup], ["Link papers", ExamPapers], ["Result rules", ResultRules], ["Rubrics", Rubrics]] },
 ];
 
 export default function ExamsTab() {
