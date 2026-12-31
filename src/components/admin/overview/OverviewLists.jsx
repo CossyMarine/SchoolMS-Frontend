@@ -104,7 +104,7 @@ export default function OverviewLists({ data, summary, onNavigate, onOpenStudent
           <h3 className="font-extrabold text-sm mb-3">Top performers</h3>
           <div className="space-y-2 text-xs">
             {!data.topPerformers.length && <Empty>No approved results yet.</Empty>}
-            {data.topPerformers.map((s) => <StudentRow key={s.id} s={s} onClick={() => onOpenStudent(s.id)} value={`${s.mean}% · ${s.grade}`} />)}
+            {data.topPerformers.map((s) => <StudentRow key={s.id} s={s} onClick={() => onOpenStudent(s.id)} value={`${s.mean}%`} />)}
           </div>
         </div>
         <div className={`${card} p-5`}>
