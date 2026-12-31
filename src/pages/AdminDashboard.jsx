@@ -22,12 +22,14 @@ import SportsHub from "../components/sports/SportsHub";
 import KitchenHub from "../components/Kitchen/KitchenHub";
 import GateHub from "../components/Gate/GateHub";
 import SecretaryAdmin from "../components/Secretary/SecretaryAdmin";
+import AttendancePage from "../components/attendance/AttendancePage";
 
 const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "fa-chart-pie" },
   { key: "students", label: "Students", icon: "fa-user-graduate", group: "People" },
   { key: "staff", label: "Staff & Roles", icon: "fa-user-shield", group: "People" },
   { key: "classes", label: "Classes", icon: "fa-school", group: "Academics" },
+  { key: "attendance", label: "Attendance", icon: "fa-user-check", group: "Academics" },
   { key: "subjects", label: "Subjects", icon: "fa-book-open", group: "Academics" },
   { key: "timetable", label: "Timetable", icon: "fa-calendar-days", group: "Academics" },
   { key: "results", label: "Exams", icon: "fa-square-poll-vertical", group: "Academics" },
@@ -93,6 +95,7 @@ export default function AdminDashboard() {
       {tab === "fees" && <FeesTab focusStudentId={feeFocus} onFocusHandled={() => setFeeFocus(null)} />}
       {tab === "staff" && <StaffSection />}
       {tab === "classes" && <ClassesTab />}
+      {tab === "attendance" && <AttendancePage />}
       {tab === "subjects" && <SubjectsTab />}
       {tab === "timetable" && <TimetableEditor />}
       {tab === "messages" && <MessagesTab />}
