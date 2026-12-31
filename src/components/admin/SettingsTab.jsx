@@ -84,7 +84,7 @@ export default function SettingsTab() {
           <div className={`${card} p-10 text-center text-sm text-slate-500`}>Loading settings…</div>
         ) : (
           <>
-            {section === "profile" && <ProfileSection key={school.updatedAt} school={school} onSaved={load} />}
+            {section === "profile" && <ProfileSection key={school._id} school={school} onSaved={load} />}
             {section === "academic" && <AcademicYearsSection school={school} onChanged={load} />}
             {section === "admissions" && <AdmissionsSection school={school} onChanged={load} />}
             {section === "grading" && <GradingSection key={school.updatedAt} school={school} onSaved={load} />}
@@ -123,6 +123,54 @@ const TYPES = [
   ["academy", "Academy"],
 ];
 
+function LogoPicker({ url, onUploaded }) {
+  const [uploading, setUploading] = useState(false);
+
+  const pick = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      input.value = "";
+      return toast.error("Max file size is 5MB");
+    }
+    const data = new FormData();
+    data.append("logo", file);
+    setUploading(true);
+    try {
+      const res = await API.post("/settings/logo", data);
+      toast.success("Logo saved");
+      onUploaded(res.data.url);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Logo upload failed");
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
+  };
+
+  return (
+    <div>
+      <p className={lbl}>School logo</p>
+      <div className="flex items-center gap-4">
+        <div className="w-20 h-20 shrink-0 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden">
+          {url ? (
+            <img src={url} alt="School logo" className="w-full h-full object-contain" />
+          ) : (
+            <i className="fa-solid fa-image text-2xl text-slate-300" />
+          )}
+        </div>
+        {/* no "capture" attribute, so phones offer the gallery */}
+        <label className={`${saveBtn} inline-flex items-center gap-2 cursor-pointer focus-within:ring-4 focus-within:ring-orange-200 ${uploading ? "opacity-60 pointer-events-none" : ""}`}>
+          <i className={`fa-solid ${uploading ? "fa-circle-notch fa-spin" : "fa-images"}`} />
+          {uploading ? "Uploading…" : "Upload from gallery"}
+          <input type="file" accept="image/*" onChange={pick} disabled={uploading} className="sr-only" />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 function ProfileSection({ school, onSaved }) {
   const [form, setForm] = useState({
     name: school.name || "",
@@ -139,6 +187,11 @@ function ProfileSection({ school, onSaved }) {
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggleType = (t) => setTypes((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t]));
+
+  const logoUploaded = (logoUrl) => {
+    setForm((f) => ({ ...f, logoUrl }));
+    onSaved();
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -158,6 +211,8 @@ function ProfileSection({ school, onSaved }) {
   return (
     <Section title="School profile" sub="Shown on the public landing page, receipts and reports.">
       <form onSubmit={save} className="space-y-4">
+        <LogoPicker url={form.logoUrl} onUploaded={logoUploaded} />
+
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="School name">
             <input value={form.name} onChange={set("name")} className={inp} />
@@ -197,15 +252,6 @@ function ProfileSection({ school, onSaved }) {
 
         <Field label="Address">
           <input value={form.address} onChange={set("address")} className={inp} />
-        </Field>
-
-        <Field label="Logo URL">
-          <div className="flex items-center gap-3">
-            <input value={form.logoUrl} onChange={set("logoUrl")} placeholder="https://…" className={inp} />
-            {form.logoUrl && (
-              <img key={form.logoUrl} src={form.logoUrl} alt="" className="w-11 h-11 rounded-xl object-contain border border-slate-200" onError={(e) => (e.currentTarget.style.display = "none")} />
-            )}
-          </div>
         </Field>
 
         <div className="grid sm:grid-cols-2 gap-4">
