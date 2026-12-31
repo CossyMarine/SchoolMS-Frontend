@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import { printHTML } from "../../../utils/printDoc";
-import { reportCardHTML, autoRemark } from "../../../utils/reportCardPrint";
+import { reportCardHTML } from "../../../utils/reportCardPrint";
 
 const card = "bg-white rounded-xl border border-slate-200";
 const field =
@@ -11,10 +11,8 @@ const field =
 const BATCH = 5; // report cards fetched in parallel when printing a whole class
 const SAVE_CHUNK = 100; // remarks per save request (the API accepts up to 200)
 
-const gradeTone = (mean) =>
-  mean == null ? "bg-slate-100 text-slate-700"
-  : mean >= 70 ? "bg-emerald-50 text-emerald-700"
-  : mean >= 50 ? "bg-orange-50 text-orange-700" : "bg-red-50 text-red-700";
+const gradeTone = (passed) =>
+  passed == null ? "bg-slate-100 text-slate-700" : passed ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700";
 
 export default function ReportCardsTab() {
   const [exams, setExams] = useState([]);
@@ -107,12 +105,12 @@ export default function ReportCardsTab() {
   const stats = useMemo(() => {
     const list = cls?.students || [];
     if (!list.length) return null;
-    const scored = list.filter((s) => typeof s.mean === "number");
+    const judged = list.filter((s) => s.passed != null);
     return {
       count: list.length,
       mean: cls.mean,
       top: list[0],
-      pass: scored.length ? Math.round((scored.filter((s) => s.mean >= 50).length / scored.length) * 100) : null,
+      pass: judged.length ? Math.round((judged.filter((s) => s.passed).length / judged.length) * 100) : null,
     };
   }, [cls]);
 
@@ -137,7 +135,7 @@ export default function ReportCardsTab() {
       },
       card: cardData,
       subjectMeans: Object.fromEntries(cls.subjects.map((s) => [String(s.id), s.mean])),
-      remark: remark ?? autoRemark(row.mean),
+      remark: remark ?? (row.suggestedRemark || ""),
     });
 
   /* ---- saving remarks ---- */
@@ -153,7 +151,7 @@ export default function ReportCardsTab() {
   };
 
   const saveOne = async (row) => {
-    const text = (remarks[row.id] ?? autoRemark(row.mean)).trim();
+    const text = (remarks[row.id] ?? (row.suggestedRemark || "")).trim();
     setSaving(true);
     try {
       await persistRemarks([{ studentId: row.id, remark: text }]);
@@ -169,9 +167,9 @@ export default function ReportCardsTab() {
   const saveMissing = async () => {
     const todo = cls.students.filter((s) => !savedRemarks[s.id]);
     if (!todo.length) return toast.info("Every student already has a saved remark");
-    if (!confirm(`Save a remark for ${todo.length} student${todo.length === 1 ? "" : "s"} who don't have one yet?\n\nSuggested remarks are based on each student's mean. You can still edit them one by one.`)) return;
+    if (!confirm(`Save a remark for ${todo.length} student${todo.length === 1 ? "" : "s"} who don't have one yet?\n\nSuggested remarks are taken from your grading policy. You can still edit them one by one.`)) return;
     const entries = todo
-      .map((s) => ({ studentId: s.id, remark: (remarks[s.id] ?? autoRemark(s.mean)).trim() }))
+      .map((s) => ({ studentId: s.id, remark: (remarks[s.id] ?? (s.suggestedRemark || "")).trim() }))
       .filter((e) => e.remark);
     setSaving(true);
     try {
@@ -302,7 +300,7 @@ export default function ReportCardsTab() {
                     <Kpi label="Students with results" value={stats.count} hint={missing ? `${missing} more have no marks yet` : "All active students"} />
                     <Kpi label="Class mean" value={stats.mean === null ? "—" : `${stats.mean}%`} tone="text-orange-600" />
                     <Kpi label="Top student" value={stats.top.mean == null ? stats.top.grade || "—" : `${stats.top.mean}%`} hint={stats.top.name} tone="text-emerald-600" />
-                    <Kpi label="Pass rate (≥50%)" value={stats.pass == null ? "—" : `${stats.pass}%`} />
+                    <Kpi label="Pass rate" value={stats.pass == null ? "—" : `${stats.pass}%`} />
                   </div>
                 )}
 
@@ -339,7 +337,7 @@ export default function ReportCardsTab() {
                               <td className="px-5 py-3">{s.subjects}</td>
                               <td className="px-5 py-3 font-semibold">{s.mean == null ? "—" : `${s.mean}%`}</td>
                               <td className="px-5 py-3">
-                                <span className={`px-2 py-0.5 rounded-full font-semibold ${gradeTone(s.mean)}`}>{s.grade || "—"}</span>
+                                <span className={`px-2 py-0.5 rounded-full font-semibold ${gradeTone(s.passed)}`}>{s.grade || "—"}</span>
                               </td>
                               <td className="px-5 py-3">
                                 {savedRemarks[s.id] ? (
@@ -421,7 +419,7 @@ function ReportCardPreview({ row, fetchCard, buildHTML, remark, saved, saving, o
   }, [onClose]);
 
   const html = cardData ? buildHTML(row, cardData, remark) : "";
-  const suggested = autoRemark(row.mean);
+  const suggested = row.suggestedRemark || "";
   const current = remark ?? suggested;
   const isSaved = saved !== undefined && saved === current.trim();
 
@@ -462,9 +460,11 @@ function ReportCardPreview({ row, fetchCard, buildHTML, remark, saved, saving, o
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[11px] font-bold uppercase text-slate-600">Class teacher's remarks</label>
-                  <button onClick={() => onRemark(suggested)} className="text-[11px] font-semibold text-orange-600 hover:underline">
-                    Use suggested remark
-                  </button>
+                  {suggested && (
+                    <button onClick={() => onRemark(suggested)} className="text-[11px] font-semibold text-orange-600 hover:underline">
+                      Use suggested remark
+                    </button>
+                  )}
                 </div>
                 <textarea
                   rows={3}
