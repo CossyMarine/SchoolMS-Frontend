@@ -5,13 +5,6 @@ import ExportPreview from "../ExportPreview";
 import { Chip } from "../admin/exams/examKit";
 import { Kpi } from "./Cards";
 
-const autoRemark = (mean) =>
-  mean >= 80 ? "Excellent work. Keep it up."
-  : mean >= 70 ? "Very good performance. Aim higher."
-  : mean >= 60 ? "Good effort. There is room to improve."
-  : mean >= 50 ? "Fair. More practice is needed."
-  : "Needs close support and more effort.";
-
 const button = "border border-slate-300 bg-white text-xs font-semibold px-3 py-2 rounded-lg";
 const th = "px-4 py-3 whitespace-nowrap";
 const td = "px-4 py-2.5 whitespace-nowrap";
@@ -44,7 +37,8 @@ export default function MyClass({ view }) {
   const marked = data.students.filter((s) => s.mean !== null);
   const classMean = marked.length ? Math.round((marked.reduce((t, s) => t + s.mean, 0) / marked.length) * 10) / 10 : null;
   const best = [...marked].sort((a, b) => b.mean - a.mean)[0];
-  const passRate = marked.length ? Math.round((marked.filter((s) => s.mean >= 50).length / marked.length) * 100) : null;
+  const judged = data.students.filter((s) => s.passed != null);
+  const passRate = judged.length ? Math.round((judged.filter((s) => s.passed).length / judged.length) * 100) : null;
 
   const changeExam = (id) => {
     if (id === data.exam?._id) return;
@@ -56,7 +50,7 @@ export default function MyClass({ view }) {
   const autoFill = () => {
     const next = { ...edits };
     data.students.forEach((s) => {
-      if (s.mean !== null && !(next[s.id] ?? s.remark)) next[s.id] = autoRemark(s.mean);
+      if (s.suggestedRemark && !(next[s.id] ?? s.remark)) next[s.id] = s.suggestedRemark;
     });
     setEdits(next);
   };
