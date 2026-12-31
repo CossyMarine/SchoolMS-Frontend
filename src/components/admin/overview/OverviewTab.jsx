@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid, ComposedChart, Line } from "recharts";
 import API from "../../../api/axios";
-import { card, tooltipStyle, kes, compact, gradeOf, Kpi, RateBar } from "./shared";
+import { card, tooltipStyle, kes, compact, Kpi, RateBar } from "./shared";
 import OverviewToolbar from "./OverviewToolbar";
 import OverviewCharts from "./OverviewCharts";
 import OverviewLists from "./OverviewLists";
@@ -215,7 +215,7 @@ export default function OverviewTab({ classes, classId, onClassChange, onNavigat
                   </td>
                   <td className={`px-5 py-2.5 font-semibold ${c.arrears > 0 ? "text-amber-700" : "text-slate-500"}`}>{kes(c.arrears)}</td>
                   <td className="px-5 py-2.5">{c.attendance === null ? "—" : `${c.attendance}%`}</td>
-                  <td className="px-5 py-2.5 font-semibold">{c.meanScore === null ? "—" : `${c.meanScore}% (${gradeOf(c.meanScore)})`}</td>
+                  <td className="px-5 py-2.5 font-semibold">{c.meanScore === null ? "—" : `${c.meanScore}%`}</td>
                 </tr>
               ))}
             </tbody>
