@@ -12,7 +12,9 @@ const BATCH = 5; // report cards fetched in parallel when printing a whole class
 const SAVE_CHUNK = 100; // remarks per save request (the API accepts up to 200)
 
 const gradeTone = (mean) =>
-  mean >= 70 ? "bg-emerald-50 text-emerald-700" : mean >= 50 ? "bg-orange-50 text-orange-700" : "bg-red-50 text-red-700";
+  mean == null ? "bg-slate-100 text-slate-700"
+  : mean >= 70 ? "bg-emerald-50 text-emerald-700"
+  : mean >= 50 ? "bg-orange-50 text-orange-700" : "bg-red-50 text-red-700";
 
 export default function ReportCardsTab() {
   const [exams, setExams] = useState([]);
@@ -105,11 +107,12 @@ export default function ReportCardsTab() {
   const stats = useMemo(() => {
     const list = cls?.students || [];
     if (!list.length) return null;
+    const scored = list.filter((s) => typeof s.mean === "number");
     return {
       count: list.length,
       mean: cls.mean,
       top: list[0],
-      pass: Math.round((list.filter((s) => s.mean >= 50).length / list.length) * 100),
+      pass: scored.length ? Math.round((scored.filter((s) => s.mean >= 50).length / scored.length) * 100) : null,
     };
   }, [cls]);
 
@@ -298,8 +301,8 @@ export default function ReportCardsTab() {
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <Kpi label="Students with results" value={stats.count} hint={missing ? `${missing} more have no marks yet` : "All active students"} />
                     <Kpi label="Class mean" value={stats.mean === null ? "—" : `${stats.mean}%`} tone="text-orange-600" />
-                    <Kpi label="Top student" value={`${stats.top.mean}%`} hint={stats.top.name} tone="text-emerald-600" />
-                    <Kpi label="Pass rate (≥50%)" value={`${stats.pass}%`} />
+                    <Kpi label="Top student" value={stats.top.mean == null ? stats.top.grade || "—" : `${stats.top.mean}%`} hint={stats.top.name} tone="text-emerald-600" />
+                    <Kpi label="Pass rate (≥50%)" value={stats.pass == null ? "—" : `${stats.pass}%`} />
                   </div>
                 )}
 
@@ -328,15 +331,15 @@ export default function ReportCardsTab() {
                         ) : (
                           rows.map((s) => (
                             <tr key={s.id} className="hover:bg-slate-50">
-                              <td className={`px-5 py-3 font-bold ${s.rank <= 3 ? "text-orange-600" : "text-slate-500"}`}>{s.rank}</td>
+                              <td className={`px-5 py-3 font-bold ${s.rank && s.rank <= 3 ? "text-orange-600" : "text-slate-500"}`}>{s.rank ?? "—"}</td>
                               <td className="px-5 py-3">
                                 <b>{s.name}</b>
                                 <span className="block text-[10px] font-mono text-slate-400">{s.admissionNumber}</span>
                               </td>
                               <td className="px-5 py-3">{s.subjects}</td>
-                              <td className="px-5 py-3 font-semibold">{s.mean}%</td>
+                              <td className="px-5 py-3 font-semibold">{s.mean == null ? "—" : `${s.mean}%`}</td>
                               <td className="px-5 py-3">
-                                <span className={`px-2 py-0.5 rounded-full font-semibold ${gradeTone(s.mean)}`}>{s.grade}</span>
+                                <span className={`px-2 py-0.5 rounded-full font-semibold ${gradeTone(s.mean)}`}>{s.grade || "—"}</span>
                               </td>
                               <td className="px-5 py-3">
                                 {savedRemarks[s.id] ? (
