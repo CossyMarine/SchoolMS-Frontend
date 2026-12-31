@@ -29,9 +29,10 @@ const compText = (c) => (c || []).map((x) => `${x.name}:${x.amount}`).join("; ")
 /* ------------------------------ fees ------------------------------ */
 
 export async function exportFees(structures, termNames) {
-  const head = ["Name", "Code", "Type", "Default", "Optional", "Charged", "Academic Year", "Classes", ...termNames, "Amount", "Bill Term", "Breakdown", "Annual total", "Status", "Billed", "Collected"];
+  const head = ["Name", "Code", "Type", "Default", "Optional", "Add to fees", "Charged", "Academic Year", "Classes", ...termNames, "Amount", "Bill Term", "Breakdown", "Annual total", "Status", "Billed", "Collected"];
   const rows = structures.map((f) => [
     f.name, f.code, f.category === "extra" ? "Extra" : "Normal", f.isDefault ? "Yes" : "No", f.optional ? "Yes" : "No",
+    f.category === "extra" ? (f.addToFees ? "Yes" : "No") : "",
     FREQ_LABEL[f.frequency], f.academicYear, f.classNames.length ? f.classNames.join(", ") : "All",
     ...termNames.map((t) => f.termAmounts.find((x) => x.termName === t)?.amount ?? ""),
     f.frequency === "term" ? "" : f.amount, f.billTerm, compText(f.components), f.yearTotal,
@@ -42,18 +43,19 @@ export async function exportFees(structures, termNames) {
 }
 
 export async function feeTemplate(termNames) {
-  const head = ["Name", "Code", "Type", "Default", "Optional", "Charged", "Academic Year", "Classes", ...termNames, "Amount", "Bill Term", "Breakdown"];
+  const head = ["Name", "Code", "Type", "Default", "Optional", "Add to fees", "Charged", "Academic Year", "Classes", ...termNames, "Amount", "Bill Term", "Breakdown"];
   const pad = (a) => termNames.map((_, i) => a[i] ?? "");
   await download(
     {
       Fees: [
         head,
-        ["School fees", "SCH", "Normal", "Yes", "No", "Per term", "", "All", ...pad([21000, 12000, 7000]), "", "", "Tuition:30000; PE:2000; Meals:8000"],
-        ["Remedial", "REM", "Extra", "Yes", "Yes", "Per term", "", "Grade 8, Form 4", ...pad([1500, 1500, 1500]), "", "", ""],
-        ["Tour", "TOUR", "Extra", "No", "Yes", "Once a year", String(new Date().getFullYear()), "All", ...pad([]), 3500, "Term 2", ""],
+        ["School fees", "SCH", "Normal", "Yes", "No", "", "Per term", "", "All", ...pad([21000, 12000, 7000]), "", "", "Tuition:30000; PE:2000; Meals:8000"],
+        ["Remedial", "REM", "Extra", "Yes", "Yes", "No", "Per term", "", "Grade 8, Form 4", ...pad([1500, 1500, 1500]), "", "", ""],
+        ["Tour", "TOUR", "Extra", "No", "Yes", "No", "Once a year", String(new Date().getFullYear()), "All", ...pad([]), 3500, "Term 2", ""],
       ],
       Help: [
         ["Type: Normal or Extra · Default: Yes = keeps billing every year · Optional (extras only): Yes = only students who opt in"],
+        ["Add to fees (extras only): No = separate balance · Yes = joins the fee balance"],
         ["Charged: Per term, Monthly or Once a year · Classes: All, or class names separated by commas"],
         ["Per term: fill the term columns · Monthly / Once a year: fill Amount (Once a year can also set Bill Term)"],
         ["Breakdown (optional): Name:Amount; Name:Amount — must add up to the fee total. Academic Year is only needed when Default = No."],
@@ -77,6 +79,7 @@ export async function parseFeeFile(file, termNames) {
         category: /extra/i.test(String(pick(r, "type", "category"))) ? "extra" : "core",
         isDefault: def === "" ? true : yes(def),
         optional: yes(pick(r, "optional")),
+        addToFees: yes(pick(r, "addtofees")),
         frequency: /month/.test(charged) ? "month" : /(year|once)/.test(charged) ? "year" : "term",
         academicYear: String(pick(r, "academicyear", "year")).trim(),
         classes: !cls || /^all/i.test(cls) ? [] : cls.split(/[,;]/).map((x) => x.trim()).filter(Boolean),
@@ -118,25 +121,31 @@ export async function parseOverridesFile(file) {
   }));
 }
 
-/* ----------------------------- opening arrears ----------------------------- */
+/* ----------------------------- opening balances ----------------------------- */
 
 export const arrearsTemplate = () =>
   download(
     {
-      Arrears: [
-        ["Adm No", "Amount", "Academic Year", "Term", "Note"],
-        ["ADM-2026-001", 12000, "", "", "Balance brought forward"],
-        ["ADM-2026-002", 4500, "2025", "Term 3", ""],
+      Balances: [
+        ["Adm No", "Billed", "Paid", "Balance", "Academic Year", "Term", "Note"],
+        ["ADM-2026-001", 40000, 28000, 12000, "", "", "Balance brought forward"],
+        ["ADM-2026-002", "", "", 4500, "2025", "Term 3", ""],
       ],
-      Help: [["Academic Year and Term are optional — blank means the term before the current one. One opening balance per student per term."]],
+      Help: [
+        ["Billed and Paid show what happened before the system. Fill both or neither. Balance = Billed minus Paid."],
+        ["Only the balance is owed. Earlier payments do not count as new collections."],
+        ["Academic Year and Term are optional: blank means the term before the current one. One record per student per term."],
+      ],
     },
-    "opening-arrears-template.xlsx"
+    "opening-balances-template.xlsx"
   );
 
 export async function parseArrearsFile(file) {
   return (await readSheet(file)).filter((r) => pick(r, "admno", "adm", "admissionnumber")).map((r) => ({
     admissionNumber: String(pick(r, "admno", "adm", "admissionnumber")).trim(),
-    amount: Number(pick(r, "amount")),
+    billed: pick(r, "billed"),
+    paid: pick(r, "paid"),
+    balance: pick(r, "balance", "amount"),
     academicYear: String(pick(r, "academicyear", "year")).trim(),
     term: String(pick(r, "term")).trim(),
     note: String(pick(r, "note")).trim(),
