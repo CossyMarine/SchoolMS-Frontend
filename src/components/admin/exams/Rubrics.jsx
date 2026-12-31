@@ -6,8 +6,8 @@ import { Chip, Card } from "./examKit";
 const fail = (err) => toast.error(err.response?.data?.message || "Something went wrong");
 const input = "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm";
 const LEVELS = [
-  { code: "EE", label: "Exceeding Expectations" }, { code: "ME", label: "Meeting Expectations" },
-  { code: "AE", label: "Approaching Expectations" }, { code: "BE", label: "Below Expectations" },
+  { code: "EE", label: "Exceeding Expectations", points: 4 }, { code: "ME", label: "Meeting Expectations", points: 3 },
+  { code: "AE", label: "Approaching Expectations", points: 2 }, { code: "BE", label: "Below Expectations", points: 1 },
 ];
 
 export default function Rubrics() {
@@ -48,11 +48,16 @@ export default function Rubrics() {
   const rows = (list, fields, label) => (
     <>
       {form[list].map((r, i) => (
-        <div key={r._id || i} className="flex gap-2">
-          {fields.map(([key, placeholder, width]) => (
-            <input key={key} className={`${input} ${width}`} placeholder={placeholder} value={r[key] || ""} onChange={(e) => setRow(list, i, { [key]: e.target.value })} />
+        <div key={r._id || i} className="flex flex-wrap gap-2 border border-slate-200 rounded-xl p-2">
+          {fields.map(([key, placeholder, width, type]) => (
+            <input key={key} type={type || "text"} aria-label={placeholder} className={`${input} ${width}`} placeholder={placeholder}
+              value={r[key] ?? ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                setRow(list, i, { [key]: type === "number" && v !== "" ? Number(v) : v });
+              }} />
           ))}
-          <button type="button" aria-label="Remove" className="text-red-500 px-2" onClick={() => set({ [list]: form[list].filter((_, j) => j !== i) })}>✕</button>
+          <button type="button" aria-label="Remove" className="text-red-500 px-2 ml-auto" onClick={() => set({ [list]: form[list].filter((_, j) => j !== i) })}>✕</button>
         </div>
       ))}
       <button type="button" className="text-sm font-semibold text-orange-600" onClick={() => set({ [list]: [...form[list], {}] })}>+ Add {label}</button>
@@ -98,7 +103,9 @@ export default function Rubrics() {
           ))}
         </div>
       </Card>
-      <Card title="4. Performance levels">{rows("levels", [["code", "Code", "max-w-[6rem]"], ["label", "Meaning", ""]], "level")}</Card>
+      <Card title="4. Performance levels" hint="Give higher levels more points. Points pick out strengths and areas to improve.">
+        {rows("levels", [["code", "Code", "max-w-[6rem]"], ["label", "Meaning", "flex-1"], ["points", "Points", "max-w-[6rem]", "number"], ["description", "Description (optional)", ""]], "level")}
+      </Card>
       <Card title="5. What is assessed">{rows("criteria", [["name", "Criterion", ""], ["description", "What to look for", ""]], "criterion")}</Card>
       <div className="sticky bottom-0 bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap justify-end gap-2">
         <Chip on={form.active} onClick={() => set({ active: !form.active })}>{form.active ? "Active" : "Inactive"}</Chip>
