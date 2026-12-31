@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import API from "../../../api/axios";
 import LearnerExtrasModal from "./LearnerExtrasModal";
+import StudentFees from "./StudentFees";
 
 const kes = (n) => `KES ${Math.round(n || 0).toLocaleString()}`;
 const fmtDate = (d) =>
@@ -24,7 +25,7 @@ const show = (v) => {
   return v || "—";
 };
 
-const TABS = ["Summary", "Records", "Timeline"];
+const TABS = ["Summary", "Fees", "Records", "Timeline"];
 const btn = "min-h-[44px] px-4 rounded-xl text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50";
 const primary = "min-h-[44px] px-4 rounded-xl text-sm font-semibold bg-orange-600 hover:bg-orange-700 text-white disabled:opacity-50";
 const inp = "w-full px-3 py-2.5 border border-slate-300 rounded-lg text-base focus:outline-none focus:border-orange-500";
@@ -329,6 +330,11 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
     setFocus(id);
   };
 
+  const openFeesTab = () => {
+    setFocus("");
+    setTab("Fees");
+  };
+
   const actions = () => [
     ["Edit details", "fa-pen", () => onEdit(s)],
     enrolled && s.class?.streams?.length > 1 && ["Change stream", "fa-shuffle", changeStream],
@@ -382,11 +388,11 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
 
         <div className="grid grid-cols-2 gap-2 p-4">
           <Stat
-            label={due > 0 ? "Fees owing" : fees.invoices.length ? "Fees cleared" : "Not billed"}
+            label={due > 0 ? "Fees due now" : fees.hasInvoice ? "Nothing due" : "Not billed"}
             value={kes(due)}
-            note={fees.arrears > 0 && `Arrears ${kes(fees.arrears)}`}
+            note={fees.restOfYear > 0 && `${kes(fees.restOfYear)} later this year`}
             alert={due > 0}
-            onClick={() => jump("fees")}
+            onClick={openFeesTab}
           />
           <Stat label="Attendance" value={att.pct === null ? "—" : `${att.pct}%`} note={`Last ${att.windowDays} days`} />
           <Stat label="Mean score" value={acad.mean === null ? "—" : `${acad.mean}% ${acad.grade || ""}`} onClick={() => jump("exams")} />
@@ -435,6 +441,8 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
               </Section>
             </>
           )}
+
+          {tab === "Fees" && <StudentFees studentId={studentId} payments={h.payments} />}
 
           {tab === "Records" && (
             <>
@@ -492,24 +500,6 @@ export default function StudentProfileModal({ studentId, onClose, onEdit, onOpen
 
           {tab === "Timeline" && (
             <>
-              <Section id="fees" title="Fees" icon="fa-money-bill-wave">
-                <Row k="Billed this year">{kes(fees.billed)}</Row>
-                <Row k="Paid this year">{kes(fees.paid)}</Row>
-                {fees.arrears > 0 && <Row k="Arrears from earlier years">{kes(fees.arrears)}</Row>}
-                <Row k="Total owing">{kes(due)}</Row>
-                {fees.invoices.map((i) => (
-                  <Row key={i._id} k={`${i.academicYear}, ${i.term}`}>{kes(i.totalExpected)}<Sub>paid {kes(i.totalPaid)}</Sub></Row>
-                ))}
-              </Section>
-              <Section title="Payments" icon="fa-receipt">
-                {!h.payments.length && <Empty>No payments yet</Empty>}
-                {h.payments.map((p) => (
-                  <Row key={p._id} k={`${fmtDate(p.paymentDate)}, ${p.receiptNumber}, ${p.method}`}>
-                    <span className={p.status === "reversed" ? "line-through text-slate-400" : ""}>{kes(p.amount)}</span>
-                    {p.status === "reversed" && <Sub>Reversed</Sub>}
-                  </Row>
-                ))}
-              </Section>
               <Section id="exams" title="Exams" icon="fa-chart-line">
                 {!acad.exams.length && <Empty>No approved exams yet</Empty>}
                 {acad.exams.map((e) => {
