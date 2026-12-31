@@ -15,6 +15,7 @@ export default function DashboardShell({
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const initials = (userName || "U").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
   const activeLabel = navItems.find((i) => i.key === activeTab)?.label || brandLabel;
 
@@ -33,10 +34,19 @@ export default function DashboardShell({
         }`}
       >
         <div className="flex flex-col h-full">
-          <div className="px-5 py-5 flex items-center gap-3 border-b border-[#EFE4DA]">
-            <div className="w-9 h-9 rounded-lg bg-orange-500 text-white flex items-center justify-center">
-              <i className="fa-solid fa-graduation-cap text-sm" />
-            </div>
+          <div className="px-5 py-4 flex items-center gap-3 border-b border-[#EFE4DA]">
+            {logoFailed ? (
+              <div className="w-11 h-11 shrink-0 rounded-lg bg-orange-500 text-white flex items-center justify-center">
+                <i className="fa-solid fa-graduation-cap text-sm" />
+              </div>
+            ) : (
+              <img
+                src="/logo.png"
+                alt="School logo"
+                className="w-11 h-11 shrink-0 object-contain"
+                onError={() => setLogoFailed(true)}
+              />
+            )}
             <div>
               <p className="font-extrabold text-sm leading-none">EduCore Academy</p>
               <span className="text-[11px] text-slate-500">{brandLabel}</span>
