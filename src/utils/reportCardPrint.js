@@ -3,15 +3,6 @@ import { fmtDate } from "./printDoc.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const r1 = (n) => Math.round(n * 10) / 10;
 
-export const autoRemark = (mean) => {
-  if (typeof mean !== "number") return ""; // competency or no overall result
-  if (mean >= 80) return "An outstanding performance. Keep up the excellent work and continue aiming high.";
-  if (mean >= 70) return "A very good performance. With steady effort, even better results are within reach.";
-  if (mean >= 60) return "A good result. More consistent revision will lift the weaker subjects.";
-  if (mean >= 50) return "A fair performance. Extra practice, and asking for help early, will make a real difference.";
-  return "Below expectations this term. Close support at home and in class is needed to improve.";
-};
-
 /** overall figures, shared by the printed card and the portal */
 export function overallTiles(card) {
   const o = card?.overall || {};
@@ -38,7 +29,7 @@ const td = "padding:6px 8px;font-size:11px;border-bottom:1px solid #e2e8f0;verti
 const small = "font-size:9px;color:#64748b;margin-top:2px";
 const block = (title, text) => (text ? `<p style="font-size:11px;margin-top:8px"><b>${title}:</b> ${esc(text)}</p>` : "");
 
-export function reportCardHTML({ school, exam, student, card, subjectMeans = {}, remark = "" }) {
+export function reportCardHTML({ school, exam, student, card, subjectMeans = card?.subjectMeans || {}, remark = "" }) {
   const layout = card?.layout || {};
   const show = (key) => layout[key] !== false;
   const color = /^#[0-9a-f]{6}$/i.test(layout.color) ? layout.color : "#f97316";
