@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid, ComposedChart, Line } from "recharts";
 import API from "../../../api/axios";
-import { card, tooltipStyle, kes, compact, Kpi, RateBar } from "./shared";
-import OverviewToolbar from "./OverviewToolbar";
+import { card, tooltipStyle, kes, compact, RateBar } from "./shared";
+import OverviewTop from "./OverviewTop";
 import OverviewCharts from "./OverviewCharts";
 import OverviewLists from "./OverviewLists";
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : w.endsWith("s") ? "es" : "s"}`;
-const PERIODS = [["year", "This Year"], ["t1", "Term 1"], ["t2", "Term 2"], ["t3", "Term 3"], ["today", "Today"], ["custom", "Custom"]];
 const WAVES = [
   ["M-80 95 C180 15 390 225 690 120 S1210 210 1520 90", 0.22],
   ["M-80 132 C210 55 420 262 720 158 S1235 245 1520 128", 0.12],
@@ -15,7 +14,6 @@ const WAVES = [
   ["M-80 830 C250 740 520 925 850 815 S1315 885 1520 795", 0.22],
   ["M-80 868 C280 782 550 955 880 852 S1340 918 1520 834", 0.12],
 ];
-const dateInput = "bg-[#FFFBF7] border border-[#F2E7DD] rounded-lg px-2.5 py-1.5 text-xs";
 
 export default function OverviewTab({ classes, classId, onClassChange, onNavigate, onOpenStudent, onOpenFees }) {
   const [data, setData] = useState(null);
@@ -64,9 +62,6 @@ export default function OverviewTab({ classes, classId, onClassChange, onNavigat
   if (!data) return <div className={`${card} p-10 text-center text-sm text-slate-400`}>Loading overview…</div>;
 
   const { classTable, alerts } = data;
-  const p = summary;
-  const byDate = period === "today" || period === "custom";
-
   const items = [];
   const add = (n, icon, title, detail, tab) => { if (n) items.push({ icon, title, detail, tab }); };
   add(alerts.classesWithoutTeacher.length, "fa-chalkboard",
@@ -88,54 +83,13 @@ export default function OverviewTab({ classes, classId, onClassChange, onNavigat
       </svg>
 
       <div className="relative space-y-5">
-        <div className={`${card} relative z-10 px-5 py-4 space-y-3`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-extrabold tracking-tight">School Overview</h2>
-              <p className="text-xs text-stone-400">{data.academicYear || "No current academic year"}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <OverviewToolbar classes={classes} classId={classId} onClassChange={onClassChange} onOpenStudent={onOpenStudent} />
-              <button onClick={() => onNavigate("students")} className="bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold px-4 py-2 rounded-xl">
-                <i className="fa-solid fa-plus mr-1.5" />New admission
-              </button>
-            </div>
-          </div>
+        <OverviewTop year={data.academicYear} summary={summary} period={period} onPeriod={setPeriod}
+          draft={draft} onDraft={setDraft} onApply={() => setRange(draft)} error={periodError}
+          classes={classes} classId={classId} onClassChange={onClassChange}
+          onOpenStudent={onOpenStudent} onNavigate={onNavigate} />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#EFE4DA] print:hidden">
-            <div className="flex flex-wrap gap-1 p-1 bg-[#FFFBF7] border border-[#F2E7DD] rounded-xl text-xs font-bold">
-              {PERIODS.map(([key, label]) => (
-                <button key={key} onClick={() => setPeriod(key)}
-                  className={`px-3 py-1.5 rounded-lg border ${period === key ? "bg-white text-orange-700 border-[#EFE4DA]" : "border-transparent text-stone-600"}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            {period === "custom" && (
-              <div className="flex flex-wrap items-center gap-2">
-                <input type="date" aria-label="From" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} className={dateInput} />
-                <input type="date" aria-label="To" value={draft.to} min={draft.from} onChange={(e) => setDraft({ ...draft, to: e.target.value })} className={dateInput} />
-                <button disabled={!draft.from || !draft.to} onClick={() => setRange(draft)}
-                  className="bg-orange-500 disabled:opacity-50 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Apply</button>
-              </div>
-            )}
-          </div>
-          {periodError && <p role="alert" className="text-xs font-semibold text-red-600">{periodError}</p>}
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Kpi label="Enrolled" icon="fa-user-graduate" value={p ? p.students.toLocaleString() : "—"}
-            hint={p ? `+${p.admitted} admitted in period` : ""} />
-          <Kpi label="Fees collected" icon="fa-coins" value={p ? `KES ${compact(p.collected)}` : "—"}
-            hint={!p ? "" : p.collectionRate === null ? (byDate ? "Received in these dates" : "Nothing billed yet") : `${p.collectionRate}% of KES ${compact(p.billed)} billed`} />
-          <Kpi label="Attendance" icon="fa-clipboard-check" value={p?.attendance == null ? "—" : `${p.attendance}%`}
-            hint={p?.absentPerDay == null ? "No attendance recorded" : `${p.absentPerDay} avg absent per day`} />
-          <Kpi label="Fee arrears" icon="fa-file-invoice-dollar" value={p ? `KES ${compact(p.arrears)}` : "—"}
-            hint={p ? `${p.owing} balances open${byDate ? " this year" : ""}` : ""} />
-        </div>
-
-        <OverviewCharts data={data} summary={p} />
-        <OverviewLists data={data} summary={p} onNavigate={onNavigate} onOpenStudent={onOpenStudent} onOpenFees={onOpenFees} />
+        <OverviewCharts data={data} summary={summary} />
+        <OverviewLists data={data} summary={summary} onNavigate={onNavigate} onOpenStudent={onOpenStudent} onOpenFees={onOpenFees} />
 
         <div className="grid lg:grid-cols-3 gap-6">
           <div className={`${card} p-5 lg:col-span-2`}>
